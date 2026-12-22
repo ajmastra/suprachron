@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { DEFAULTS } from "../src/detect";
-import { clockAt, newDetails, pack, unpack, type Experiment } from "../src/experiment";
+import { clockAt, minuteOfDay, newDetails, pack, unpack, type Experiment } from "../src/experiment";
 
 const experiment: Experiment = {
   id: "abc", created: "2026-01-01T00:00:00Z", saved: "2026-01-02T00:00:00Z",
@@ -66,4 +66,8 @@ describe("experiment files", () => {
 describe("clock times", () => {
   it.each([["18:30", 0, "18:30"], ["18:30", 330, "00:00"], ["09:05", 3 * 1440 + 0.5, "09:05"], ["00:00", 59.9999999, "01:00"], ["", 60, ""]])(
     "%s plus %d minutes", (start, minutes, clock) => expect(clockAt(start, minutes)).toBe(clock));
+
+  // The desktop app's formula: (start_minutes + peak_frames * interval_minutes) % (24 * 60)
+  it.each([["18:30", 29, 30, 540], ["00:00", 50, 30, 60], ["06:10", 100, 7, 1070], ["", 5, 30, null]])(
+    "%s, frame %d, every %d minutes", (start, frame, interval, minute) => expect(minuteOfDay(start, frame * interval)).toBe(minute));
 });

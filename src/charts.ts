@@ -372,8 +372,13 @@ export function drawLines(host: HTMLElement, c: LineChart): Chart {
 }
 
 export interface Rose {
-  /** Neurons that peaked in each frame of the cycle, one array per group */
+  /** Neurons that peaked in each frame, one array per group */
   groups: { name: string; color: string; members: number[][] }[];
+  /** Where the first of those frames sits, and how far apart they are, where 1 is a full turn */
+  from: number;
+  step: number;
+  /** Text for the time of a frame */
+  at: (i: number) => string;
   direction: number;
   length: number;
   size: number;
@@ -382,11 +387,11 @@ export interface Rose {
   pick: (key: string, neurons: number[]) => void;
 }
 
-/** Turns the "current frame" hand to a point in the cycle, where 1 is a full turn. Faint outside the cycle on show. */
+/** Turns the "current frame" hand to a point on the dial, where 1 is a full turn. Faint outside the cycle on show. */
 export type Hand = (turn: number, inside: boolean) => void;
 
 /** Circular histogram of peak times with the mean direction as an arrow. */
-export function drawRose(host: HTMLElement, { groups, direction, length, size: S, chosen, pick }: Rose): Hand {
+export function drawRose(host: HTMLElement, { groups, from: zero, step, at: when, direction, length, size: S, chosen, pick }: Rose): Hand {
   const R = S / 2 - 30, C = S / 2, inner = R * 0.23;
   const n = groups[0].members.length;
   const totals = groups[0].members.map((_, i) => groups.reduce((s, g) => s + g.members[i].length, 0));
@@ -401,10 +406,10 @@ export function drawRose(host: HTMLElement, { groups, direction, length, size: S
     const [x, y] = at(R + 16, a).split(" ").map(Number);
     root.append(text(x, y + 4, String(h), { "text-anchor": "middle" }));
   }
-  const half = Math.PI / n;
+  const half = Math.PI * step;
   for (let i = 0; i < n; i++) {
     let from = inner;
-    const a = i * 2 * half;
+    const a = (zero + i * step) * 2 * Math.PI;
     for (const [k, g] of groups.entries()) {
       const count = g.members[i].length;
       if (!count) continue;
@@ -414,7 +419,7 @@ export function drawRose(host: HTMLElement, { groups, direction, length, size: S
         d: `M${at(from, a - half)}L${at(to, a - half)}A${to} ${to} 0 0 1 ${at(to, a + half)}L${at(from, a + half)}A${from} ${from} 0 0 0 ${at(from, a - half)}`,
         fill: g.color, stroke: token(SURFACE), "fill-opacity": chosen === null || chosen === key ? 1 : 0.35, "data-key": key,
       });
-      const label = `${g.name}: ${count} neuron${count > 1 ? "s" : ""} at ${((i / n) * 24).toFixed(1)} h`;
+      const label = `${g.name}: ${count} neuron${count > 1 ? "s" : ""} at ${when(i)}`;
       wedge.append(svg("title", {}, label));
       asButton(wedge, label, chosen === key, () => {
         pick(key, g.members[i]);

@@ -218,6 +218,37 @@ try {
   await page.selectOption("#theme-choice", "dark-high");
   await shot("demo-7-contrast-settings");
   await page.click("#settings .primary");
+  // The dial, whose wedges must move with the start time
+  const wedges = async () => (await page.locator("#chart-rose .press").evaluateAll((all) => all.map((w) => w.getAttribute("aria-label"))));
+  const table = () => page.locator("#cycles-body").innerText();
+  const startAt = async (time) => {
+    await page.click("#settings-open");
+    await page.fill("#d-start", time);
+    await page.click("#settings .primary");
+    await settle();
+  };
+  // The angle of a drawn wedge, from the middle of its outer arc
+  const drawnAt = () => page.locator("#chart-rose .press").first().evaluate((w) => {
+    const [, x1, y1, x2, y2] = w.getAttribute("d").match(/L([\d.]+) ([\d.]+)A\S+ \S+ 0 0 1 ([\d.]+) ([\d.]+)/).map(Number);
+    const c = w.ownerSVGElement.width.baseVal.value / 2;
+    return ((Math.atan2((x1 + x2) / 2 - c, c - (y1 + y2) / 2) * 180) / Math.PI + 360) % 360;
+  });
+  await startAt("");
+  const [plainWedges, plainTable] = [await wedges(), await table()];
+  check(/ at 0\.0 h$/.test(plainWedges[0]), "without a start time the dial starts at the first peak");
+  await startAt("18:30");
+  const evening = [await wedges(), await drawnAt()];
+  const clock = evening[0][0].match(/ at (\d\d):(\d\d)$/);
+  check(clock && Math.abs(evening[1] - ((+clock[1] * 60 + +clock[2]) / 1440) * 360) < 0.5, `with one, the first peak is drawn at ${clock?.[0].slice(4)}, ${evening[1].toFixed(1)}°`);
+  await shot("demo-c1-1830");
+  await startAt("21:30");
+  check(Math.abs(((await drawnAt()) - evening[1] + 360) % 360 - 45) < 0.5, "starting 3 hours later turns the peaks by 3 hours");
+  await shot("demo-c2-2130");
+  const handAngle = Number((await page.locator("#chart-rose .hand").getAttribute("transform")).match(/rotate\(([\d.]+)/)[1]);
+  const [hh, mm] = (await page.locator("#position span").textContent()).split(" ").at(-1).split(":").map(Number);
+  check(Math.abs(handAngle - ((hh * 60 + mm) / 1440) * 360) < 0.5, `the hand reads ${hh}:${String(mm).padStart(2, "0")}, like the timeline`);
+  check(await table() === plainTable, "the statistics don't depend on the start time");
+  await startAt("18:30");
   check(/^\d+\.\d h \d\d:\d\d$/.test(await page.locator("#position span").textContent()), "the clock time is shown");
   await page.click('#layout [value="split"]');
   await shot("demo-8-contrast");

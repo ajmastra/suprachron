@@ -1,6 +1,6 @@
 import { download, drawLines, drawRose, savePng, type Chart, type Hand, type Line, type Span } from "./charts";
 import { DETREND_WINDOW, type Neuron } from "./detect";
-import { clockAt } from "./experiment";
+import { clockAt, minuteOfDay } from "./experiment";
 import { findCycles, lombScargle, mean, peaksAndTroughs, raoSpacing, rayleigh, type Cycle, type Periodogram } from "./stats";
 import { customColor, onTheme, token, type ColorName } from "./theme";
 import type { Analysis } from "./worker";
@@ -97,7 +97,7 @@ export function setNow(frame: number) {
   if (!hand || !c) return;
   // The same scale as the wedges, so the hand meets each one as its neurons peak.
   const t = frame - offset;
-  hand((t - c.first) / (c.end - c.start), t >= c.start && t <= c.end);
+  hand(dial(c).turn(t), t >= c.start && t <= c.end);
 }
 
 export function selectNeuron(i: number | null) {
@@ -145,7 +145,11 @@ export function paint() {
     el.cyclesNote.textContent = cycles.length
       ? (group ? `${group.neurons.size} picked out in the image and the Neurons graph. Click the wedge again to clear. ` : "Click a wedge to pick out its neurons. ") +
         "The green hand is the current frame, and is faint outside this cycle. " +
-        "Hours are scaled so each trough-to-trough cycle lasts 24, starting from the first neuron to peak. " +
+        (minuteOfDay(start, 0) !== null
+          ? `The dial shows the time of day, with midnight at the top, for images starting at ${start}. ` +
+            "In the table, each trough-to-trough cycle counts as a full turn, so the start time doesn't affect r or p. "
+          : "Hours are scaled so each trough-to-trough cycle lasts 24, starting from the first neuron to peak. " +
+            "Set the time of the first image in Settings to see the time of day instead. ") +
         "r runs from 0 (scattered) to 1 (all together). Good neurons are chosen because they correlate, which by itself " +
         "favours a low p; include rejected neurons to check."
       : "No complete cycle found. This needs at least two troughs in the average neuron trace, so usually more than two days of images.";
@@ -267,6 +271,22 @@ function paintPeriod() {
     (long ? ` The recording is ${span.toFixed(1)} h, under two cycles of that period, so treat it as a rough guess.` : "");
 }
 
+/**
+ * Where frames of a cycle sit on the dial. With a start time that's the time of day, midnight at the top;
+ * without one, the cycle is stretched to 24 hours from its first peak. Frames count from the first in use.
+ */
+function dial(c: Cycle) {
+  const minutes = (t: number) => (t + offset) * interval;
+  const byClock = minuteOfDay(start, 0) !== null;
+  const frames = byClock ? Math.max(1, Math.round((24 * HOURS) / interval)) : c.end - c.start;
+  const step = byClock ? interval / (24 * HOURS) : 1 / frames;
+  return {
+    byClock, frames, step,
+    turn: (t: number) => (byClock ? minuteOfDay(start, minutes(t))! / (24 * HOURS) : (t - c.first) * step),
+    at: (t: number) => (byClock ? clockAt(start, minutes(t)) : `${((t - c.first) * step * 24).toFixed(1)} h`),
+  };
+}
+
 function drawCycles() {
   const { neurons } = analysis!;
   el.cyclesBody.replaceChildren(...cycles.map((c, i) => {
@@ -298,13 +318,17 @@ function drawCycles() {
     return row;
   }));
   const c = cycles[picked];
+  const { byClock, frames, step, turn, at } = dial(c);
   const groups = shownRois().map((r) => {
-    const members = Array.from({ length: c.end - c.start }, (): number[] => []);
-    c.neurons.forEach((n, i) => { if (neurons[n].roi === r) members[c.peaks[i] - c.first].push(n); });
+    const members = Array.from({ length: frames }, (): number[] => []);
+    c.neurons.forEach((n, i) => { if (neurons[n].roi === r) members[(c.peaks[i] - c.first) % frames].push(n); });
     return { name: `ROI ${r + 1}`, color: color(r), members };
   });
   const size = view === "all" ? 260 : Math.min(Math.max(el.pane.clientHeight - 220, 280), el.body.clientWidth - 48, 460);
-  hand = drawRose(el.rose, { groups, direction: tests[picked].direction, length: tests[picked].r, size,
+  // The arrow points to the mean of what's drawn. The table's figures always use the cycle, so a start time can't change them.
+  const { direction, r: length } = byClock ? rayleigh(c.peaks.map((p) => turn(p) * 2 * Math.PI)) : tests[picked];
+  hand = drawRose(el.rose, {
+    groups, from: turn(c.first), step, at: (i) => at(c.first + i), direction, length, size,
     chosen: group?.key ?? null,
     pick: (key, members) => {
       setGroup(group?.key === key ? null : { key, neurons: new Set(members) });
@@ -356,12 +380,14 @@ const exports: Record<string, () => void> = {
     ]);
   },
   cycles() {
+    const known = minuteOfDay(start, 0) !== null;
     saveCsv("rayleigh_cycles.csv", [
       ["cycle_index", "trough_start_frame", "trough_end_frame", "cycle_length_minutes", "first_peak_frame",
-        "neuron_index", "roi_label", "peak_frame", "normalized_day_hours", "theta_radians"],
+        "neuron_index", "roi_label", "peak_frame", "normalized_day_hours", "theta_radians", ...(known ? ["peak_clock_time"] : [])],
       ...cycles.flatMap((c, k) => c.neurons.map((n, i) => [
         k + 1, c.start, c.end, (c.end - c.start) * interval, c.first, n, `ROI ${analysis!.neurons[n].roi + 1}`,
         c.peaks[i], (c.theta[i] / (2 * Math.PI)) * 24, c.theta[i],
+        ...(known ? [dial(c).at(c.peaks[i])] : []),
       ])),
     ]);
   },

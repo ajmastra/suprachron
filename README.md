@@ -39,9 +39,9 @@ The timeline shows where the recording starts and stops, with left-out frames ha
 
 Screenshots show the synthetic demo.
 
-Frames are assumed to be 30 minutes apart. Settings, in the title bar, changes that for the open experiment, along with
-the image scale and the time of the first image. It also sets the theme, including high contrast, and the colors of the
-regions, average lines and markers.
+Frames are assumed to be 30 minutes apart. Settings, in the title bar, changes that for the open experiment,
+along with the image scale and the time of the first image, which puts the peak timing chart on a 24-hour clock.
+It also sets the theme, including high contrast, and the colors of the regions, average lines and markers.
 
 Experiments are saved in the browser's library. To back one up or share it, export a `.suprachron` file. It holds
 the details, settings, results, file names and a small preview, but not the images, so a colleague can explore the
