@@ -1,14 +1,15 @@
 import type { Alignment } from "./aligner";
+import "./appearance";
 import { download } from "./charts";
 import { DEMO, DEMO_ROIS, demoName, isDemo } from "./demo";
 import { DEFAULTS, type DetectParams } from "./detect";
 import { ask } from "./dialogs";
-import { EXTENSION, isExperimentFile, newDetails, pack, unpack, type Details, type Experiment } from "./experiment";
+import { clockAt, EXTENSION, isExperimentFile, newDetails, pack, unpack, type Details, type Experiment } from "./experiment";
 import { deleteExperiment, listExperiments, openExperiment, saveExperiment, type Entry } from "./library";
 import { Pool } from "./pool";
 import { onSeek, selectNeuron, setNow, setResults } from "./results";
 import { cropToRois } from "./roi";
-import { ROI_COLORS, RoiEditor } from "./roi-editor";
+import { roiColor, RoiEditor } from "./roi-editor";
 import { Stage } from "./stage";
 import { svg } from "./svg";
 import { onTheme, toggleTheme, token } from "./theme";
@@ -28,7 +29,7 @@ const param = {
 };
 const detail = {
   name: input("d-name"), researcher: input("d-researcher"), lab: input("d-lab"), sample: input("d-sample"),
-  recorded: input("d-recorded"), notes: $<HTMLTextAreaElement>("d-notes"),
+  recorded: input("d-recorded"), start: input("d-start"), notes: $<HTMLTextAreaElement>("d-notes"),
 };
 const overlay = document.querySelector<SVGSVGElement>("#overlay")!;
 const cells = document.querySelector<SVGGElement>("#cells")!;
@@ -674,7 +675,8 @@ function requestDraw() {
 function draw() {
   if (!doc) return;
   $("position").querySelector("b")!.textContent = String(frame + 1);
-  $("position").querySelector("span")!.textContent = `${((frame * doc.details.interval) / 60).toFixed(1)} h`;
+  const { interval, start } = doc.details;
+  $("position").querySelector("span")!.textContent = [`${((frame * interval) / 60).toFixed(1)} h`, clockAt(start, frame * interval)].filter(Boolean).join(" ");
   $("view").classList.toggle("unused", frame < range[0] || frame > range[1]);
   timeline.setFrame(frame);
   setNow(frame);
@@ -709,7 +711,7 @@ function drawCells() {
     if (!chosen && !(visible && (n.good || input("show-rejected").checked))) return [];
     return [svg("circle", {
       cx: n.x, cy: n.y, r: chosen ? r + 2 : r, "vector-effect": "non-scaling-stroke", "stroke-width": chosen ? 2.5 : 1.25,
-      stroke: chosen || !n.good ? "#fff" : ROI_COLORS[n.roi], "stroke-opacity": n.good || chosen ? 1 : 0.6,
+      stroke: chosen || !n.good ? "#fff" : roiColor(n.roi), "stroke-opacity": n.good || chosen ? 1 : 0.6,
       ...(n.good ? {} : { "stroke-dasharray": "2 2" }),
     })];
   }));
@@ -846,7 +848,7 @@ function update() {
   button("save").disabled = !doc || busy || (!dirty && !!doc.saved);
   for (const id of ["open-folder", "open-files", "welcome-folder", "welcome-demo", "missing-open"]) button(id).disabled = busy || !viewer;
   button("play").disabled = frames.length < 2;
-  button("settings-open").disabled = input("interval").disabled = input("pixel-size").disabled = !doc || busy;
+  $<HTMLFieldSetElement>("experiment-settings").disabled = !doc || busy;
 
   editor.locked = busy || !live || (guided && step < REGIONS);
   for (const roi of [0, 1] as const) {
@@ -875,7 +877,7 @@ function update() {
     editable: live && !busy && (!guided || step === FRAMES),
   });
   stage.refresh();
-  setResults(analysis, doc?.details.interval ?? 30, range[0]);
+  setResults(analysis, doc?.details.interval ?? 30, range[0], doc?.details.start ?? "");
   drawLevels();
 }
 
@@ -903,7 +905,7 @@ try {
 }
 
 onSeek((i) => { stop(); seek(i); });
-onTheme(() => { timeline.draw(); drawLevels(); });
+onTheme(() => { timeline.draw(); drawLevels(); editor.render(); drawCells(); });
 
 const click = (id: string, f: () => void) => { $(id).onclick = f; };
 click("theme", toggleTheme);

@@ -25,6 +25,9 @@ export interface LineChart {
   log?: boolean;
   /** Text for an x value in the readout */
   at: (x: number) => string;
+  /** Colours for the markers, if not the line's own */
+  peakColor?: string;
+  troughColor?: string;
   digits: number;
   height: number;
   /** Called with an x value when the chart is clicked */
@@ -95,7 +98,7 @@ export function drawLines(host: HTMLElement, c: LineChart): Marker {
     const mark = (i: number, up: number) => {
       const x = X(l.x[i]), y = Y(l.y[i]) - up * 8;
       root.append(svg("path", {
-        d: `M${x - 5} ${y - up * 4}h10l-5 ${up * 8}z`, fill: l.color, stroke: token(SURFACE), "stroke-width": 1.5,
+        d: `M${x - 5} ${y - up * 4}h10l-5 ${up * 8}z`, fill: (up > 0 ? c.peakColor : c.troughColor) ?? l.color, stroke: token(SURFACE), "stroke-width": 1.5,
       }));
     };
     l.peaks?.forEach((i) => mark(i, 1));

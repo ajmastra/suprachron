@@ -14,6 +14,7 @@
   --error: #b3261e;
   --roi-1: #257de0;
   --roi-2: #f47230;
+  --unset: #a1a1a6;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px rgb(0 0 0 / 0.12);
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   color-scheme: light;
@@ -38,6 +39,31 @@
   --roi-2: #e76624;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.5);
   color-scheme: dark;
+}
+
+:root[data-contrast="high"] {
+  --bg: #ffffff;
+  --float: #ffffff;
+  --line: rgb(0 0 0 / 0.5);
+  --fill: rgb(0 0 0 / 0.07);
+  --fill-strong: rgb(0 0 0 / 0.2);
+  --text: #000000;
+  --muted: #333333;
+  --accent: #00563d;
+  --error: #8c0b04;
+}
+:root[data-contrast="high"][data-theme="dark"] {
+  --bg: #000000;
+  --panel: #000000;
+  --float: #000000;
+  --line: rgb(255 255 255 / 0.5);
+  --fill: rgb(255 255 255 / 0.12);
+  --fill-strong: rgb(255 255 255 / 0.3);
+  --text: #ffffff;
+  --muted: #dddddd;
+  --accent: #7df0c0;
+  --on-accent: #000000;
+  --error: #ffb8b1;
 }
 
 * { box-sizing: border-box; }
@@ -70,6 +96,7 @@ input:not([type="checkbox"], [type="range"]), select, textarea {
   background: var(--fill); border: 1px solid transparent; border-radius: 6px; height: 26px; padding: 0 8px; min-width: 0;
 }
 input::placeholder { color: var(--muted); }
+[data-contrast="high"] :is(input:not([type="checkbox"], [type="range"]), select, textarea) { border-color: var(--line); }
 input:invalid { border-color: var(--error); }
 textarea { height: auto; padding: 6px 8px; resize: vertical; }
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -197,7 +224,7 @@ td button:not([aria-pressed="true"]) { background: none; }
 td button[aria-pressed="true"] { background: var(--fill-strong); }
 
 /* Timeline */
-footer { display: grid; grid-template-columns: auto 84px 1fr; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
+footer { display: grid; grid-template-columns: auto 92px 1fr; align-items: center; gap: 8px; padding: 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
 #position { font-family: var(--mono); font-size: 11px; color: var(--muted); display: grid; }
 #position b { font-size: 15px; font-weight: 500; color: var(--text); }
 #timeline { position: relative; height: 66px; touch-action: none; user-select: none; }
@@ -271,6 +298,15 @@ dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--p
 dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog h2 { font-size: 15px; }
 dialog p { margin: 6px 0 14px; }
+#settings { max-height: calc(100dvh - 32px); overflow-y: auto; }
+#settings fieldset { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); gap: 8px; }
+#settings fieldset p { margin: -4px 0 4px; }
+#settings fieldset label { grid-template-columns: 1fr 128px; }
+#settings fieldset label:has(select) { grid-template-columns: 1fr 180px; }
+#settings fieldset label.color { grid-template-columns: 1fr auto 44px; }
+.color small { font-size: 12px; color: var(--muted); }
+.color input { width: 44px; padding: 3px !important; }
+#colors-reset { justify-self: end; }
 .ask { width: min(380px, calc(100vw - 32px)); }
 .ask .buttons { justify-content: flex-end; }
 
