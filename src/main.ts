@@ -57,6 +57,8 @@ let range: [number, number] = [0, 0];
 let aligned: Alignment[] = [];
 /** Frame the others were aligned to */
 let reference: number | null = null;
+/** Frame to align to next time, or null for the first in use */
+let chosen: number | null = null;
 let analysis: Analysis | null = null;
 let frame = 0;
 let original = false;
@@ -126,6 +128,7 @@ function closeDocument() {
   range = [0, 0];
   aligned = [];
   reference = null;
+  chosen = null;
   analysis = null;
   shown = undefined;
   frame = 0;
@@ -251,7 +254,7 @@ const brightnessOf = (all: Frame[]) => Float32Array.from(all, ({ data }) => {
   return sum / n;
 });
 
-async function align(to = range[0]) {
+async function align(to = chosen ?? range[0]) {
   const start = performance.now();
   const [from, last] = range;
   const total = last - from + 1;
@@ -318,11 +321,20 @@ function changed() {
   update();
 }
 
+const inUse = (i: number) => Number.isInteger(i) && i >= range[0] && i <= range[1];
+
+function chooseReference(i: number) {
+  if (inUse(i)) chosen = i;
+  else say(`Choose a reference from the frames in use, ${range[0] + 1} to ${range[1] + 1}.`);
+  update();
+}
+
 function setRange(from: number, to: number) {
   if (!frames.length || busy || (from === range[0] && to === range[1])) return;
   // Leaving out more frames keeps the alignment; bringing some back doesn't.
   const lost = aligned.length > 0 && (from < range[0] || to > range[1]);
   range = [from, to];
+  if (chosen !== null && !inUse(chosen)) chosen = null;
   if (lost) {
     aligned = [];
     reference = null;
@@ -415,6 +427,8 @@ function openDocument(e: Experiment, unsaved: boolean) {
   dirty = unsaved;
   range = e.range;
   reference = e.reference;
+  // Trimming can leave out the frame that was aligned to.
+  chosen = reference !== null && reference !== range[0] && inUse(reference) ? reference : null;
   analysis = e.results;
   wanted = e.detected;
   frame = e.range[0];
@@ -542,7 +556,7 @@ function updateSteps() {
   const done = [!!doc, !!doc && reached > FRAMES, reference !== null, rois > 0, !!analysis, !!doc?.saved && !dirty];
   const summary = [
     doc ? `${doc.files.length} frames` : "", doc && reached > FRAMES ? (count < doc.files.length ? `${count} used` : "All used") : "",
-    reference !== null ? "Aligned" : doc && reached > ALIGN ? "Skipped" : "", rois ? `${rois} drawn` : "",
+    reference !== null ? `Aligned to frame ${reference + 1}` : doc && reached > ALIGN ? "Skipped" : "", rois ? `${rois} drawn` : "",
     analysis ? `${good} good` : "", doc?.saved && !dirty ? "Saved" : "",
   ];
   STEPS.forEach(({ section, head, number, summary: text, controls }, i) => {
@@ -847,6 +861,9 @@ function update() {
   if (doc) {
     input("from").value = String(range[0] + 1);
     input("to").value = String(range[1] + 1);
+    input("reference").value = String((chosen ?? range[0]) + 1);
+    input("reference").min = String(range[0] + 1);
+    input("reference").max = String(range[1] + 1);
     input("from").max = input("to").max = String(doc.files.length);
   }
   updateSteps();
@@ -913,6 +930,7 @@ click("detect", async () => {
   if ($("panes").dataset.layout === "images") setLayout("split");
   say(`Detected ${analysis.neurons.length} neurons in ${seconds(start)}${aligned.length ? "" : ", on frames that aren't aligned"}`);
 });
+click("reference-here", () => chooseReference(frame));
 click("trim-start", () => setRange(frame, Math.max(frame, range[1])));
 click("trim-end", () => setRange(Math.min(frame, range[0]), frame));
 click("trim-reset", () => setRange(0, frames.length - 1));
@@ -988,6 +1006,7 @@ input("from").onchange = input("to").onchange = () => {
   if (Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from <= to && to < frames.length) setRange(from, to);
   update();
 };
+input("reference").onchange = () => chooseReference(input("reference").valueAsNumber - 1);
 for (const key of Object.keys(detail) as (keyof typeof detail)[]) {
   detail[key].oninput = () => {
     if (!doc) return;

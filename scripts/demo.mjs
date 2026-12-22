@@ -36,6 +36,22 @@ try {
   await page.click("#next");
   await page.click("#align");
   await settled("Aligned");
+  const summary = () => page.locator(".step").nth(2).locator("small").textContent();
+  check(await summary() === "Aligned to frame 1", "aligns to the first frame by default");
+  await page.fill("#reference", "9999");
+  await page.press("#reference", "Tab");
+  check(await page.inputValue("#reference") === "1", "a reference that isn't in use is refused");
+  await page.focus(".tl-playhead");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("Shift+ArrowRight");
+  await page.click("#reference-here");
+  check(await page.inputValue("#reference") === "21", "the current frame can be the reference");
+  await page.click("#align");
+  await settled("Aligned");
+  check(await summary() === "Aligned to frame 21", "aligns to the chosen frame");
+  await page.waitForTimeout(60);
+  const still = (await page.locator("#shift").textContent()).match(/-?[\d.]+/g).map(Number);
+  check(still.length === 2 && still.every((v) => Math.abs(v) < 0.01), "the reference itself stays put");
+  await shot("demo-2-aligned");
   await page.click("#next");
   check(await page.isEnabled("#next"), "regions are already drawn");
   await page.click("#next");
@@ -58,6 +74,7 @@ try {
   await page.click("#missing-open");
   await settled("Images opened");
   check((await page.locator("#doc-state").textContent()) === "Saved", "a saved demo gets its images back");
+  check(await page.inputValue("#reference") === "21" && await summary() === "Aligned to frame 21", "and keeps its reference frame");
   if (problems.length) throw new Error(problems.join("\n"));
 } finally {
   await browser.close();

@@ -81,9 +81,9 @@ Every push to `main` is type-checked, tested and run through the demo in Chrome,
 - `src/demo.ts`: the synthetic recording.
 - `src/viewer.ts`: WebGL2 viewer. Contrast is applied on the GPU.
 
-Alignment subtracts local background, searches for a coarse shift, then refines shift and rotation. The
-background step matters: tissue glow drifts separately from the cells, and without it the fit was up to
-about 7 px off on the sample SCN images.
+Frames are aligned to the first one in use, or to any other you choose. Alignment subtracts local background,
+searches for a coarse shift, then refines shift and rotation. The background step matters: tissue glow drifts
+separately from the cells, and without it the fit was up to about 7 px off on the sample SCN images.
 
 ## Results
 
@@ -114,12 +114,11 @@ how much it matters.
 ## Limits
 
 - No compressed, tiled, planar or BigTIFF files.
-- The first frame is always the reference. Shift and rotation only; shifts beyond roughly 80 px are not found.
+- Alignment corrects shift and rotation only; shifts beyond roughly 80 px from the reference frame are not found.
 - The sample tissue also stretches slightly, which shift and rotation can't correct.
 - Original and aligned stacks both stay in memory: about 1.2 GB for 213 frames.
-- Desktop `.nexp` files can't be opened, and there are no user profiles, clock times or GIF export.
+- There are no user profiles, clock times or GIF export.
 - The library lives in one browser and is lost if its site data is cleared, so export anything important.
-- Tested in Chrome only.
 
 ## License and credit
 
