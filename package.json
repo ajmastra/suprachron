@@ -2,6 +2,7 @@
   "name": "suprachron",
   "version": "0.0.1",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "wasm": "asc assembly/align.ts -o src/generated/align.wasm -O3 --converge --runtime stub --noAssert",

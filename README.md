@@ -88,7 +88,9 @@ how much it matters.
 - The library lives in one browser and is lost if its site data is cleared, so export anything important.
 - Tested in Chrome only.
 
-## Credit
+## License and credit
+
+Suprachron is copyright 2026 AJ Mastrangelo, under the [MIT License](LICENSE).
 
 The detection and statistics code is ported from NeuroLight Workbench, copyright 2025 NeuroNauts, used under the MIT
 License in [LICENSE-NEUROLIGHT](LICENSE-NEUROLIGHT). Suprachron is a separate project and isn't endorsed by the
