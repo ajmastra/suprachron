@@ -184,7 +184,9 @@
           <section class="step">
             <h2><button><i></i><span>Alignment</span><small></small></button></h2>
             <div class="body"><fieldset>
-              <p class="guide">Corrects shift and rotation so each cell stays in place. Skip this if the recording is already steady.</p>
+              <p class="guide">Corrects shift and rotation so each cell stays in place. Skip this if the recording is already steady. The other frames are matched to the reference, so pick a sharp, typical one.</p>
+              <label>Reference frame<input id="reference" type="number" min="1" step="1" /></label>
+              <div class="buttons"><button id="reference-here">Use current frame</button></div>
               <button id="align" class="primary">Align frames</button>
               <div id="aligned-info" hidden>
                 <div id="compare" class="segmented" role="group" aria-label="Frames shown"><button value="aligned" aria-pressed="true">Aligned</button><button value="original">Original</button></div>
