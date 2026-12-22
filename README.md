@@ -5,6 +5,9 @@ are processed on your computer and never uploaded. It is based on
 [NeuroLight Workbench](https://github.com/Neuro-Light/neurolight-workbench), a desktop capstone project by
 team NeuroNauts, sponsored by Dr. Allen (OHSU) and Dr. Doerry (NAU).
 
+**[Open the app](https://ajmastra.github.io/suprachron/)** and choose "Try a demo" if you have no images. The demo is a synthetic recording,
+not lab data.
+
 A six-step guide leads through opening images, choosing frames, aligning, drawing one or two regions, detecting
 neurons and saving. Turn the guide off to use every control at once.
 
@@ -33,7 +36,10 @@ npm run dev      # then open the printed address
 npm test
 npm run build && npm run bench -- /path/to/tifs   # times the app in Chrome
 npm run e2e -- /path/to/tifs     # walks through the app in Chrome (build first)
+npm run demo                     # runs the demo in Chrome (build first), or add a web address
 ```
+
+Every push to `main` is tested, then published to GitHub Pages.
 
 ## How it works
 
@@ -46,6 +52,7 @@ npm run e2e -- /path/to/tifs     # walks through the app in Chrome (build first)
 - `src/results.ts`, `src/charts.ts`: the graphs.
 - `src/timeline.ts`, `src/stage.ts`: the frame timeline, and zooming.
 - `src/experiment.ts`, `src/library.ts`: the experiment file format, and saved experiments.
+- `src/demo.ts`: the synthetic recording.
 - `src/viewer.ts`: WebGL2 viewer. Contrast is applied on the GPU.
 
 Alignment subtracts local background, searches for a coarse shift, then refines shift and rotation. The

@@ -1,5 +1,6 @@
 import type { Alignment } from "./aligner";
 import { download } from "./charts";
+import { DEMO, DEMO_ROIS, demoName, isDemo } from "./demo";
 import { DEFAULTS, type DetectParams } from "./detect";
 import { ask } from "./dialogs";
 import { EXTENSION, isExperimentFile, newDetails, pack, unpack, type Details, type Experiment } from "./experiment";
@@ -185,19 +186,44 @@ async function openFiles(list: File[]) {
       closeDocument();
     }
     const folder = files[0].webkitRelativePath.split("/")[0];
-    const now = new Date().toISOString();
-    doc = {
-      id: crypto.randomUUID(), created: now, saved: "", details: newDetails(folder || "Untitled experiment"),
-      files: all.map((f) => f.name), width, height, brightness: brightnessOf(all), preview: null,
-    };
-    range = [0, all.length - 1];
-    writeDetails();
-    writeParams(DEFAULTS);
-    showFrames(all);
-    startSteps();
-    setLayout("images");
+    begin(all, newDetails(folder || "Untitled experiment"));
     say(`Loaded ${all.length} frames in ${seconds(start)}`);
   });
+}
+
+/** Starts an experiment, or brings back the images of a saved demo. */
+async function openDemo() {
+  if (busy) return;
+  const attaching = doc && !frames.length && isDemo(doc.files);
+  if (!attaching && !(await leaveDocument())) return;
+  await exclusive(async () => {
+    const start = performance.now();
+    if (!attaching) closeDocument();
+    const all: Loaded[] = new Array(DEMO.frames);
+    let count = 0;
+    await pool.map(DEMO.frames, (index) => ({ type: "demo", index }), (made, i) => {
+      all[i] = { ...made, name: demoName(i) };
+      say(`Making ${++count} of ${DEMO.frames} demo frames`, true);
+    });
+    if (attaching) return attach(all, start);
+    begin(all, { ...newDetails(DEMO.name), notes: DEMO.notes });
+    editor.rois = DEMO_ROIS();
+    say(`Made ${all.length} demo frames in ${seconds(start)}`);
+  });
+}
+
+function begin(all: Loaded[], details: Details) {
+  const [{ width, height }] = all;
+  doc = {
+    id: crypto.randomUUID(), created: new Date().toISOString(), saved: "", details,
+    files: all.map((f) => f.name), width, height, brightness: brightnessOf(all), preview: null,
+  };
+  range = [0, all.length - 1];
+  writeDetails();
+  writeParams(DEFAULTS);
+  showFrames(all);
+  startSteps();
+  setLayout("images");
 }
 
 function showFrames(all: Loaded[]) {
@@ -795,13 +821,16 @@ function update() {
   preview.hidden = live || !doc?.preview;
   if (!preview.hidden && preview.src !== doc!.preview) preview.src = doc!.preview!;
   $("missing").hidden = !doc || live || busy;
+  const demo = !!doc && isDemo(doc.files);
+  $("missing-text").textContent = `Showing a saved preview. ${demo ? "Make the demo images again" : "Open the original images"} to browse frames.`;
+  $("missing-open").textContent = demo ? "Make images" : "Open images";
 
   $("doc").hidden = !doc;
   $("doc-name").textContent = doc?.details.name ?? "";
   $("doc-state").textContent = !doc ? "" : dirty ? "Edited" : doc.saved ? "Saved" : "";
   document.title = doc ? `${doc.details.name} - Suprachron` : "Suprachron";
   button("save").disabled = !doc || busy || (!dirty && !!doc.saved);
-  for (const id of ["open-folder", "open-files", "welcome-folder", "missing-open"]) button(id).disabled = busy || !viewer;
+  for (const id of ["open-folder", "open-files", "welcome-folder", "welcome-demo", "missing-open"]) button(id).disabled = busy || !viewer;
   button("play").disabled = frames.length < 2;
   input("interval").disabled = input("pixel-size").disabled = !doc;
 
@@ -978,7 +1007,9 @@ input("interval").onchange = input("pixel-size").onchange = () => {
 };
 
 // Opening files
-for (const id of ["open-folder", "welcome-folder", "missing-open"]) click(id, () => input("folder").click());
+for (const id of ["open-folder", "welcome-folder"]) click(id, () => input("folder").click());
+click("missing-open", () => { if (doc && isDemo(doc.files)) void openDemo(); else input("folder").click(); });
+click("welcome-demo", () => void openDemo());
 click("open-files", () => input("files").click());
 click("welcome-file", () => input("file").click());
 click("library-file", () => input("file").click());

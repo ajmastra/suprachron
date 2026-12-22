@@ -1,10 +1,12 @@
 import { Aligner, type Alignment } from "./aligner";
 import { detectNeurons, roiIntensity, type DetectParams, type Neuron, type Region } from "./detect";
+import { demoFrame } from "./demo";
 import { decodeTiff, type Frame } from "./tiff";
 import wasmUrl from "./generated/align.wasm?url";
 
 export type Request =
   | { type: "decode"; file: File }
+  | { type: "demo"; index: number }
   | { type: "reference"; frame: Frame }
   | { type: "align"; pixels: Uint16Array<ArrayBuffer> }
   | { type: "analyze"; region: Region; params: DetectParams };
@@ -15,7 +17,7 @@ export interface Analysis {
   intensity: [Float64Array | null, Float64Array | null];
 }
 
-export type Result = { decode: Frame[]; reference: null; align: Alignment; analyze: Analysis };
+export type Result = { decode: Frame[]; demo: Frame; reference: null; align: Alignment; analyze: Analysis };
 
 let module: Promise<WebAssembly.Module> | undefined;
 let aligner: Aligner | undefined;
@@ -29,6 +31,10 @@ async function handle(r: Request): Promise<{ value: Result[keyof Result]; transf
       } catch (e) {
         throw new Error(`${r.file.name}: ${e instanceof Error ? e.message : e}`);
       }
+    }
+    case "demo": {
+      const value = demoFrame(r.index);
+      return { value, transfer: [value.data.buffer] };
     }
     case "reference": {
       module ??= fetch(wasmUrl).then(async (res) => WebAssembly.compile(await res.arrayBuffer()));

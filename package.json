@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "npm run wasm && vitest run",
     "bench": "node scripts/bench.mjs",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

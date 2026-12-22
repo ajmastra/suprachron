@@ -50,7 +50,9 @@
               <div class="buttons">
                 <button id="welcome-folder" class="primary">Open folder</button>
                 <button id="welcome-file">Open experiment file</button>
+                <button id="welcome-demo">Try a demo</button>
               </div>
+              <p class="note">No images handy? The demo makes a synthetic three-day recording.</p>
               <div id="recent" hidden>
                 <h3>Recent experiments</h3>
                 <ul id="recent-list" class="entries"></ul>
@@ -73,7 +75,7 @@
             </div>
             <p id="hint" hidden></p>
             <div id="missing" hidden>
-              <span>Showing a saved preview. Open the original images to browse frames.</span>
+              <span id="missing-text"></span>
               <button id="missing-open">Open images</button>
             </div>
             <div id="readout" hidden><span id="zoom"></span><span id="pixel"></span></div>
