@@ -1,7 +1,7 @@
 # Suprachron
 
 [![CI/CD](https://github.com/ajmastra/suprachron/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/ajmastra/suprachron/actions/workflows/pages.yml)
-[![Live demo](https://img.shields.io/badge/demo-live-087f5b)](https://ajmastra.github.io/suprachron/)
+[![Live demo](https://img.shields.io/badge/demo-live-087f5b)](https://suprachron.ajmastrangelo.dev/)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/WebAssembly-654ff0?logo=webassembly&logoColor=white)
@@ -11,7 +11,7 @@ are processed on your computer and never uploaded. It is based on
 [NeuroLight Workbench](https://github.com/Neuro-Light/neurolight-workbench), a desktop capstone project by
 team NeuroNauts, sponsored by Dr. Allen (OHSU) and Dr. Doerry (NAU).
 
-**[Open the app](https://ajmastra.github.io/suprachron/)** and choose "Try a demo" if you have no images. The demo is a synthetic recording,
+**[Open the app](https://suprachron.ajmastrangelo.dev/)** and choose "Try a demo" if you have no images. The demo is a synthetic recording,
 not lab data.
 
 <picture>
