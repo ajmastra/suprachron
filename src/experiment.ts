@@ -56,11 +56,20 @@ export const newDetails = (name: string): Details => ({
 
 const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Clock time some minutes after the start, or empty if the start isn't known. */
-export function clockAt(start: string, minutes: number): string {
-  if (!CLOCK.test(start)) return "";
+const DAY = 1440;
+
+/** Minutes past midnight some minutes after the start, or null if the start isn't known. */
+export function minuteOfDay(start: string, minutes: number): number | null {
+  if (!CLOCK.test(start)) return null;
   const [h, m] = start.split(":").map(Number);
-  const t = Math.floor(h * 60 + m + minutes + 1e-6) % 1440;
+  return (h * 60 + m + minutes) % DAY;
+}
+
+/** The same as "HH:MM", or empty. */
+export function clockAt(start: string, minutes: number): string {
+  const exact = minuteOfDay(start, minutes);
+  if (exact === null) return "";
+  const t = Math.floor(exact + 1e-6) % DAY;
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 }
 

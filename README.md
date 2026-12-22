@@ -39,9 +39,9 @@ The timeline shows where the recording starts and stops, with left-out frames ha
 
 Screenshots show the synthetic demo.
 
-Frames are assumed to be 30 minutes apart. Settings, in the title bar, changes that for the open experiment, along with
-the image scale and the time of the first image. It also sets the theme, including high contrast, and the colors of the
-regions, average lines and markers.
+Frames are assumed to be 30 minutes apart. Settings, in the title bar, changes that for the open experiment,
+along with the image scale and the time of the first image, which puts the peak timing chart on a 24-hour clock.
+It also sets the theme, including high contrast, and the colors of the regions, average lines and markers.
 
 Experiments are saved in the browser's library. To back one up or share it, export a `.suprachron` file. It holds
 the details, settings, results, file names and a small preview, but not the images, so a colleague can explore the
@@ -53,6 +53,22 @@ results without them. Opening the original images afterwards restores the full v
 | Space | Play or pause | 1, 2 | Draw ROI 1 or 2 |
 | V, H | Select, move image | +, -, 0 | Zoom in, out, fit |
 | Cmd/Ctrl+S | Save | Cmd/Ctrl+scroll | Zoom at the pointer |
+
+On the graphs:
+
+| Do this | To |
+|---|---|
+| Drag across, or Cmd/Ctrl+scroll | Zoom in. The two time graphs zoom together |
+| Shift+drag, or scroll sideways | Move along while zoomed in |
+| Double-click | Show everything again |
+| Click, or drag the frame marker | Go to that frame. The hand on the peak timing chart turns with it |
+| Click a neuron's line | Pick it out here and in the image |
+| Click a name in the legend | Hide or show that line |
+| Point at a peak or trough | See the time since the last one |
+| Click a wedge of the peak timing chart | Pick out the neurons that peaked then |
+
+With a graph focused, + and - zoom it and 0 shows everything. Saved images show the graph as it looks; CSV files always
+hold everything.
 
 The name joins *suprachiasmatic*, the brain nucleus that keeps daily time, and *chron*, time. Files saved when the app
 was called NeuroLight still open.

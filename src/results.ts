@@ -1,6 +1,6 @@
-import { download, drawLines, drawRose, savePng, type Line, type Marker } from "./charts";
+import { download, drawLines, drawRose, savePng, type Chart, type Hand, type Line, type Span } from "./charts";
 import { DETREND_WINDOW, type Neuron } from "./detect";
-import { clockAt } from "./experiment";
+import { clockAt, minuteOfDay } from "./experiment";
 import { findCycles, lombScargle, mean, peaksAndTroughs, raoSpacing, rayleigh, type Cycle, type Periodogram } from "./stats";
 import { customColor, onTheme, token, type ColorName } from "./theme";
 import type { Analysis } from "./worker";
@@ -47,14 +47,41 @@ let cycles: Cycle[] = [];
 let tests: Test[] = [];
 let picked = 0;
 let periodograms: (Periodogram | null)[] = [];
-let markers: Marker[] = [];
+/** Neurons picked out by clicking the peak timing chart */
+let group: { key: string; neurons: Set<number> } | null = null;
+
+type Plot = "intensity" | "traces" | "period";
+let drawn: Partial<Record<Plot, Chart>> = {};
+let hand: Hand | null = null;
+/** Zoom, shared by the two time charts */
+const views: { time: Span | null; period: Span | null } = { time: null, period: null };
+const hidden: Record<Plot, Set<string>> = { intensity: new Set(), traces: new Set(), period: new Set() };
+let pickNeuron: (i: number) => void = () => {};
+let groupChanged: (neurons: ReadonlySet<number>) => void = () => {};
 
 export const onSeek = (f: (frame: number) => void) => { seek = f; };
+
+export const onPickNeuron = (f: (i: number) => void) => { pickNeuron = f; };
+export const onGroup = (f: (neurons: ReadonlySet<number>) => void) => { groupChanged = f; };
+
+function setGroup(next: typeof group) {
+  if (!next && !group) return;
+  group = next;
+  groupChanged(next?.neurons ?? new Set());
+}
+
+/** Forgets the picked wedge. */
+export function clearGroup() {
+  if (!group) return;
+  setGroup(null);
+  paint();
+}
 
 export function setResults(a: Analysis | null, minutes: number, first: number, clock: string) {
   const same = a === analysis && minutes === interval && first === offset;
   if (same && clock === start) return;
   start = clock;
+  if (!a || minutes !== interval || first !== offset) views.time = views.period = null;
   if (same) return paint();
   analysis = a;
   interval = minutes;
@@ -62,15 +89,20 @@ export function setResults(a: Analysis | null, minutes: number, first: number, c
   compute();
 }
 
-/** Marks the current frame on the time charts. */
+/** Marks the current frame on the time charts, and on the dial. */
 export function setNow(frame: number) {
   current = frame;
-  markers.forEach((m) => m((frame * interval) / HOURS));
+  for (const name of ["intensity", "traces"] as const) drawn[name]?.now((frame * interval) / HOURS);
+  const c = cycles[picked];
+  if (!hand || !c) return;
+  // The same scale as the wedges, so the hand meets each one as its neurons peak.
+  const t = frame - offset;
+  hand(dial(c).turn(t), t >= c.start && t <= c.end);
 }
 
 export function selectNeuron(i: number | null) {
   selected = i;
-  paint();
+  paintTime();
 }
 
 const shownRois = () => ([0, 1] as const).filter((r) => roi === "both" || roi === String(r));
@@ -80,6 +112,7 @@ const averageColor = (r: 0 | 1) => customColor(`average-${r + 1}` as ColorName) 
 
 /** The slow part: statistics. Drawing happens separately so resizing stays smooth. */
 function compute() {
+  setGroup(null);
   if (analysis) {
     const { neurons, intensity } = analysis;
     const frames = (intensity[0] ?? intensity[1])!.length;
@@ -98,12 +131,56 @@ function compute() {
 export function paint() {
   el.empty.hidden = !!analysis;
   el.body.hidden = el.tools.hidden = !analysis;
-  markers = [];
+  drawn = {};
+  hand = null;
   if (!analysis || !el.pane.clientWidth) return;
   el.body.dataset.view = view;
   for (const card of el.body.querySelectorAll<HTMLElement>("section")) {
     card.hidden = view !== "all" && card.dataset.chart !== view;
   }
+  paintTime();
+  paintPeriod();
+  if (shows("timing")) {
+    el.cycles.hidden = !cycles.length;
+    el.cyclesNote.textContent = cycles.length
+      ? (group ? `${group.neurons.size} picked out in the image and the Neurons graph. Click the wedge again to clear. ` : "Click a wedge to pick out its neurons. ") +
+        "The green hand is the current frame, and is faint outside this cycle. " +
+        (minuteOfDay(start, 0) !== null
+          ? `The dial shows the time of day, with midnight at the top, for images starting at ${start}. ` +
+            "In the table, each trough-to-trough cycle counts as a full turn, so the start time doesn't affect r or p. "
+          : "Hours are scaled so each trough-to-trough cycle lasts 24, starting from the first neuron to peak. " +
+            "Set the time of the first image in Settings to see the time of day instead. ") +
+        "r runs from 0 (scattered) to 1 (all together). Good neurons are chosen because they correlate, which by itself " +
+        "favours a low p; include rejected neurons to check."
+      : "No complete cycle found. This needs at least two troughs in the average neuron trace, so usually more than two days of images.";
+    if (cycles.length) drawCycles();
+  }
+}
+
+/** What every chart needs to be zoomed and to have lines switched off. */
+function controls(name: Plot) {
+  const axis = name === "period" ? "period" : "time";
+  const repaint = axis === "time" ? paintTime : paintPeriod;
+  document.querySelector<HTMLElement>(`[data-unzoom="${name}"]`)!.hidden = !views[axis];
+  return {
+    view: views[axis], hidden: hidden[name],
+    onView: (view: Span | null) => {
+      if (!view && !views[axis]) return;
+      views[axis] = view;
+      repaint();
+    },
+    onToggle: (line: string) => {
+      if (!hidden[name].delete(line)) hidden[name].add(line);
+      repaint();
+    },
+  };
+}
+
+/** The two charts with time along the bottom. */
+function paintTime() {
+  delete drawn.intensity;
+  delete drawn.traces;
+  if (!analysis || !el.pane.clientWidth) return;
   const { neurons, intensity } = analysis;
   const rois = shownRois();
   const frames = (intensity[0] ?? intensity[1])!.length;
@@ -113,6 +190,7 @@ export function paint() {
   const timed = {
     xLabel: "Hours", peakColor: customColor("peak"), troughColor: customColor("trough"),
     at: (h: number) => [`${h.toFixed(1)} h`, clockAt(start, h * HOURS), `frame ${frameAt(h) + 1}`].filter(Boolean).join(", "),
+    gap: (h: number) => `${h.toFixed(1)} h`,
     pick: (h: number) => seek(frameAt(h)),
   };
 
@@ -122,45 +200,35 @@ export function paint() {
       return y ? [{ name: `ROI ${r + 1}`, color: color(r), x: hours, y, ...marks(y) }] : [];
     });
     if (lines.length) {
-      markers.push(drawLines(el.intensity, {
-        ...timed, label: "Mean brightness of each ROI over time", lines, yLabel: "Mean brightness", digits: 1, height: height(el.intensity),
-      }));
+      drawn.intensity = drawLines(el.intensity, {
+        ...timed, ...controls("intensity"), onHover: (x) => drawn.traces?.hover(x), label: "Mean brightness of each ROI over time", lines, yLabel: "Mean brightness", digits: 1, height: height(el.intensity),
+      });
     } else el.intensity.replaceChildren("This ROI hasn't been drawn.");
   }
 
   if (shows("traces")) {
-    let hidden = 0;
+    let undrawn = 0;
     const lines = rois.flatMap((r): Line[] => {
-      const own = neurons.filter((n) => n.roi === r && included(n));
+      const own = neurons.flatMap((n, id) => (n.roi === r && included(n) ? [{ id, y: n.trace, strong: !!group?.neurons.has(id) }] : []));
       if (!own.length) return [];
-      hidden += Math.max(own.length - MAX_BEHIND, 0);
-      const y = Float64Array.from(hours, (_, t) => own.reduce((s, n) => s + n.trace[t], 0) / own.length);
-      return [{ name: `ROI ${r + 1}`, color: averageColor(r), x: hours, y, behind: own.slice(0, MAX_BEHIND).map((n) => n.trace), ...marks(y) }];
+      const behind = own.filter((n, i) => i < MAX_BEHIND || n.strong);
+      undrawn += own.length - behind.length;
+      const y = Float64Array.from(hours, (_, t) => own.reduce((s, n) => s + n.y[t], 0) / own.length);
+      return [{ name: `ROI ${r + 1}`, color: averageColor(r), x: hours, y, behind, ...marks(y) }];
     });
     const one = selected === null ? undefined : neurons[selected];
     if (one) lines.push({ name: `Neuron ${selected}`, color: token("text"), x: hours, y: one.trace, single: true });
     if (lines.length) {
-      markers.push(drawLines(el.traces, {
-        ...timed, label: "Neuron brightness over time", lines, yLabel: "Relative brightness", digits: 3, height: height(el.traces),
-      }));
+      drawn.traces = drawLines(el.traces, {
+        ...timed, ...controls("traces"), onHover: (x) => drawn.intensity?.hover(x), pickTrace: (id) => pickNeuron(id), label: "Neuron brightness over time", lines, yLabel: "Relative brightness", digits: 3, height: height(el.traces),
+      });
     } else el.traces.replaceChildren("No neurons to show here.");
     el.tracesNote.textContent = "Bold lines are averages; faint lines are single neurons." +
-      (one ? "" : " Click a neuron in the image to pick it out.") +
-      (hidden ? ` ${hidden} more neurons are averaged but not drawn.` : "") +
+      (one ? "" : " Click a line, or a neuron in the image, to pick it out.") +
+      (undrawn ? ` ${undrawn} more neurons are averaged but not drawn.` : "") +
       (frames <= DETREND_WINDOW ? ` Slow drift isn't removed, which takes at least ${DETREND_WINDOW + 1} frames.` : "");
   }
 
-  if (shows("period")) drawPeriods(rois, hours[frames - 1] - hours[0]);
-
-  if (shows("timing")) {
-    el.cycles.hidden = !cycles.length;
-    el.cyclesNote.textContent = cycles.length
-      ? "Hours are scaled so each trough-to-trough cycle lasts 24, starting from the first neuron to peak. " +
-        "r runs from 0 (scattered) to 1 (all together). Good neurons are chosen because they correlate, which by itself " +
-        "favours a low p; include rejected neurons to check."
-      : "No complete cycle found. This needs at least two troughs in the average neuron trace, so usually more than two days of images.";
-    if (cycles.length) drawCycles();
-  }
   setNow(current);
 }
 
@@ -173,7 +241,12 @@ function height(host: HTMLElement) {
   return Math.max(host.clientHeight, 220);
 }
 
-function drawPeriods(rois: readonly (0 | 1)[], span: number) {
+function paintPeriod() {
+  delete drawn.period;
+  if (!analysis || !el.pane.clientWidth || !shows("period")) return;
+  const { intensity } = analysis;
+  const rois = shownRois();
+  const span = (((intensity[0] ?? intensity[1])!.length - 1) * interval) / HOURS;
   const lines = rois.flatMap((r): Line[] => {
     const p = periodograms[r];
     return p ? [{ name: `ROI ${r + 1}`, color: color(r), x: p.frequency.map((f) => 1 / f), y: p.power }] : [];
@@ -184,7 +257,8 @@ function drawPeriods(rois: readonly (0 | 1)[], span: number) {
     return;
   }
   const h = height(el.period);
-  drawLines(el.period, {
+  drawn.period = drawLines(el.period, {
+    ...controls("period"),
     label: "Strength of each period", lines, xLabel: "Period (hours)", yLabel: "Power", log: true,
     at: (h) => `${h.toFixed(1)} h period`, digits: 3, height: h,
   });
@@ -195,6 +269,22 @@ function drawPeriods(rois: readonly (0 | 1)[], span: number) {
   const long = rois.some((r) => periodograms[r] && periodograms[r].peakPeriod > span / 2);
   el.periodNote.textContent = `Strongest period: ${found.join(", ")}.` +
     (long ? ` The recording is ${span.toFixed(1)} h, under two cycles of that period, so treat it as a rough guess.` : "");
+}
+
+/**
+ * Where frames of a cycle sit on the dial. With a start time that's the time of day, midnight at the top;
+ * without one, the cycle is stretched to 24 hours from its first peak. Frames count from the first in use.
+ */
+function dial(c: Cycle) {
+  const minutes = (t: number) => (t + offset) * interval;
+  const byClock = minuteOfDay(start, 0) !== null;
+  const frames = byClock ? Math.max(1, Math.round((24 * HOURS) / interval)) : c.end - c.start;
+  const step = byClock ? interval / (24 * HOURS) : 1 / frames;
+  return {
+    byClock, frames, step,
+    turn: (t: number) => (byClock ? minuteOfDay(start, minutes(t))! / (24 * HOURS) : (t - c.first) * step),
+    at: (t: number) => (byClock ? clockAt(start, minutes(t)) : `${((t - c.first) * step * 24).toFixed(1)} h`),
+  };
 }
 
 function drawCycles() {
@@ -208,6 +298,10 @@ function drawCycles() {
     button.setAttribute("aria-pressed", String(i === picked));
     button.onclick = () => {
       picked = i;
+      if (group) {
+        setGroup(null);
+        paint();
+      }
       drawCycles();
       el.cyclesBody.querySelectorAll("button")[i].focus();
     };
@@ -224,13 +318,24 @@ function drawCycles() {
     return row;
   }));
   const c = cycles[picked];
+  const { byClock, frames, step, turn, at } = dial(c);
   const groups = shownRois().map((r) => {
-    const counts = new Array<number>(c.end - c.start).fill(0);
-    c.neurons.forEach((n, i) => { if (neurons[n].roi === r) counts[c.peaks[i] - c.first]++; });
-    return { name: `ROI ${r + 1}`, color: color(r), counts };
+    const members = Array.from({ length: frames }, (): number[] => []);
+    c.neurons.forEach((n, i) => { if (neurons[n].roi === r) members[(c.peaks[i] - c.first) % frames].push(n); });
+    return { name: `ROI ${r + 1}`, color: color(r), members };
   });
   const size = view === "all" ? 260 : Math.min(Math.max(el.pane.clientHeight - 220, 280), el.body.clientWidth - 48, 460);
-  drawRose(el.rose, { groups, direction: tests[picked].direction, length: tests[picked].r, size });
+  // The arrow points to the mean of what's drawn. The table's figures always use the cycle, so a start time can't change them.
+  const { direction, r: length } = byClock ? rayleigh(c.peaks.map((p) => turn(p) * 2 * Math.PI)) : tests[picked];
+  hand = drawRose(el.rose, {
+    groups, from: turn(c.first), step, at: (i) => at(c.first + i), direction, length, size,
+    chosen: group?.key ?? null,
+    pick: (key, members) => {
+      setGroup(group?.key === key ? null : { key, neurons: new Set(members) });
+      paint();
+    },
+  });
+  setNow(current);
 }
 
 const exports: Record<string, () => void> = {
@@ -275,12 +380,14 @@ const exports: Record<string, () => void> = {
     ]);
   },
   cycles() {
+    const known = minuteOfDay(start, 0) !== null;
     saveCsv("rayleigh_cycles.csv", [
       ["cycle_index", "trough_start_frame", "trough_end_frame", "cycle_length_minutes", "first_peak_frame",
-        "neuron_index", "roi_label", "peak_frame", "normalized_day_hours", "theta_radians"],
+        "neuron_index", "roi_label", "peak_frame", "normalized_day_hours", "theta_radians", ...(known ? ["peak_clock_time"] : [])],
       ...cycles.flatMap((c, k) => c.neurons.map((n, i) => [
         k + 1, c.start, c.end, (c.end - c.start) * interval, c.first, n, `ROI ${analysis!.neurons[n].roi + 1}`,
         c.peaks[i], (c.theta[i] / (2 * Math.PI)) * 24, c.theta[i],
+        ...(known ? [dial(c).at(c.peaks[i])] : []),
       ])),
     ]);
   },
@@ -315,13 +422,35 @@ $("graph-roi").onclick = (e) => {
 el.body.addEventListener("click", (e) => {
   const button = (e.target as HTMLElement).closest("button");
   if (!button) return;
-  const { csv: table, png, focus } = button.dataset;
+  const { csv: table, png, focus, unzoom } = button.dataset;
+  if (unzoom) {
+    views[unzoom === "period" ? "period" : "time"] = null;
+    paint();
+  }
   if (table) exports[table]();
   if (png) void savePng($(`chart-${png}`), `${png}.png`);
   if (table || png) button.closest("details")!.open = false;
   if (focus) show(view === "all" ? (focus as View) : "all");
 });
-for (const input of [el.rejected, el.minPeriod, el.maxPeriod]) input.onchange = compute;
+el.rejected.onchange = compute;
+el.minPeriod.onchange = el.maxPeriod.onchange = () => {
+  views.period = null;
+  compute();
+};
+for (const name of ["intensity", "traces", "period"] as const) {
+  el[name].tabIndex = 0;
+  el[name].setAttribute("role", "group");
+  el[name].setAttribute("aria-label", "Graph. Plus and minus zoom, 0 shows everything.");
+  el[name].addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || !["+", "=", "-", "0"].includes(e.key)) return;
+    // These keys zoom the image everywhere else.
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key !== "0") return drawn[name]?.zoom(e.key === "-" ? 1.5 : 1 / 1.5);
+    views[name === "period" ? "period" : "time"] = null;
+    paint();
+  });
+}
 el.marks.onchange = paint;
 onTheme(paint);
 

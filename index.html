@@ -105,11 +105,13 @@
                   <label>Longest period (h)<input id="max-period" type="number" min="0" step="any" placeholder="Any" /></label>
                 </div>
               </details>
+              <p class="fine">Drag across a graph to zoom in, double-click to zoom out. Drag the frame marker to move through the images.</p>
             </div>
             <div id="charts" data-view="all" hidden>
               <section data-chart="intensity">
                 <header><h2>ROI brightness</h2>
                   <details class="menu"><summary>Export</summary><div><button data-csv="intensity">Data (CSV)</button><button data-png="intensity">Image (PNG)</button></div></details>
+                  <button data-unzoom="intensity" hidden>Reset zoom</button>
                   <button class="icon" data-focus="intensity" title="Show only this graph" aria-label="Show only ROI brightness"><svg><use href="#i-expand" /></svg></button>
                 </header>
                 <div id="chart-intensity" class="chart"></div>
@@ -117,6 +119,7 @@
               <section data-chart="traces">
                 <header><h2>Neurons</h2>
                   <details class="menu"><summary>Export</summary><div><button data-csv="traces">Traces (CSV)</button><button data-csv="marks">Peaks and troughs (CSV)</button><button data-csv="neurons">Positions (CSV)</button><button data-png="traces">Image (PNG)</button></div></details>
+                  <button data-unzoom="traces" hidden>Reset zoom</button>
                   <button class="icon" data-focus="traces" title="Show only this graph" aria-label="Show only neurons"><svg><use href="#i-expand" /></svg></button>
                 </header>
                 <div id="chart-traces" class="chart"></div>
@@ -125,6 +128,7 @@
               <section data-chart="period">
                 <header><h2>Period of ROI brightness</h2>
                   <details class="menu"><summary>Export</summary><div><button data-csv="period">Data (CSV)</button><button data-png="period">Image (PNG)</button></div></details>
+                  <button data-unzoom="period" hidden>Reset zoom</button>
                   <button class="icon" data-focus="period" title="Show only this graph" aria-label="Show only period"><svg><use href="#i-expand" /></svg></button>
                 </header>
                 <div id="chart-period" class="chart"></div>
