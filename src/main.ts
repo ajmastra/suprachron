@@ -190,7 +190,7 @@ async function openFiles(list: File[]) {
     }
     const folder = files[0].webkitRelativePath.split("/")[0];
     begin(all, newDetails(folder || "Untitled experiment"));
-    say(`Loaded ${all.length} frames in ${seconds(start)}`);
+    say(`Loaded ${all.length} frames in ${seconds(start)}, assumed to be ${doc!.details.interval} minutes apart. Change this in Settings.`);
   });
 }
 
@@ -846,7 +846,7 @@ function update() {
   button("save").disabled = !doc || busy || (!dirty && !!doc.saved);
   for (const id of ["open-folder", "open-files", "welcome-folder", "welcome-demo", "missing-open"]) button(id).disabled = busy || !viewer;
   button("play").disabled = frames.length < 2;
-  input("interval").disabled = input("pixel-size").disabled = !doc;
+  button("settings-open").disabled = input("interval").disabled = input("pixel-size").disabled = !doc || busy;
 
   editor.locked = busy || !live || (guided && step < REGIONS);
   for (const roi of [0, 1] as const) {
@@ -1044,6 +1044,7 @@ click("library-open", () => {
   void showLibrary();
   $<HTMLDialogElement>("library").showModal();
 });
+click("settings-open", () => $<HTMLDialogElement>("settings").showModal());
 click("library-close", () => $<HTMLDialogElement>("library").close());
 
 addEventListener("dragover", (e) => {

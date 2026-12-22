@@ -39,6 +39,9 @@ The timeline shows where the recording starts and stops, with left-out frames ha
 
 Screenshots show the synthetic demo.
 
+Frames are assumed to be 30 minutes apart. Settings, in the title bar, changes that for the open experiment, along with
+the image scale. Times, periods and exports follow it.
+
 Experiments are saved in the browser's library. To back one up or share it, export a `.suprachron` file. It holds
 the details, settings, results, file names and a small preview, but not the images, so a colleague can explore the
 results without them. Opening the original images afterwards restores the full view.
