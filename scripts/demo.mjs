@@ -65,6 +65,106 @@ try {
   const periods = [...results.matchAll(/ROI \d: ([\d.]+) h/g)].map((m) => Number(m[1]));
   check(periods.length === 2 && periods.every((p) => Math.abs(p - 24.3) < 1.5), `periods ${periods.join(" and ")} h (made with 24.3 h)`);
   check(await page.locator("text=Cycle 1").count() > 0, "has peak timing");
+
+  // Graphs
+  const frameNow = async () => Number(await page.locator("#position b").textContent());
+  const settle = () => page.waitForTimeout(80);
+  const ticks = async (name) => (await page.locator(`#chart-${name} svg > text[text-anchor="middle"]`).allTextContents()).filter((t) => !isNaN(t));
+  const plot = async (name) => {
+    const svg = page.locator(`#chart-${name} svg`);
+    await svg.scrollIntoViewIfNeeded();
+    const b = await svg.boundingBox();
+    return (x, y) => [b.x + 60 + (b.width - 76) * x, b.y + 30 + (b.height - 72) * y];
+  };
+  const drag = async (from, to, during) => {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 5 });
+    await during?.();
+    await page.mouse.up();
+    await settle();
+  };
+  await settle();
+  const redraws = await page.evaluate(() => new Promise((done) => {
+    let n = 0;
+    const watch = new MutationObserver((list) => { n += list.length; });
+    watch.observe(document.querySelector("#chart-intensity"), { childList: true });
+    setTimeout(() => { watch.disconnect(); done(n); }, 300);
+  }));
+  check(redraws === 0, "graphs are still when nothing changes");
+  const unzoomed = await ticks("intensity");
+  const frameBefore = await frameNow();
+  let at = await plot("intensity");
+  await drag(at(0.4, 0.5), at(0.7, 0.5), () => shot("demo-g1-dragging"));
+  const zoomed = await ticks("intensity");
+  check(zoomed.join() !== unzoomed.join() && (await ticks("traces")).join() === zoomed.join(), `dragging zooms both time graphs, to ${zoomed.join(" ")}`);
+  check(await frameNow() === frameBefore, "without changing the frame");
+  check((await ticks("period")).includes("24") && await page.isHidden('[data-unzoom="period"]'), "the period graph keeps its own zoom");
+  await page.keyboard.down("Shift");
+  await drag(at(0.3, 0.5), at(0.7, 0.5));
+  await page.keyboard.up("Shift");
+  check((await ticks("intensity")).join() !== zoomed.join() && await page.isVisible('[data-unzoom="intensity"]'), "Shift and drag moves along");
+  await page.mouse.dblclick(...at(0.5, 0.5));
+  await settle();
+  check((await ticks("intensity")).join() === unzoomed.join() && await page.isHidden('[data-unzoom="traces"]'), "double-click shows everything");
+  await page.mouse.move(...at(0.5, 0.5));
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up("Control");
+  await settle();
+  check((await ticks("intensity")).join() !== unzoomed.join(), "Ctrl and scroll zooms");
+  await page.click('[data-unzoom="intensity"]');
+  await page.focus("#chart-intensity");
+  await page.keyboard.press("+");
+  check((await ticks("intensity")).join() !== unzoomed.join(), "+ zooms a focused graph");
+  await page.keyboard.press("0");
+  check((await ticks("intensity")).join() === unzoomed.join(), "and 0 shows everything");
+
+  await page.mouse.click(...at(0.2, 0.5));
+  await settle();
+  const clicked = await frameNow();
+  await drag(at(0.2, 0.5), at(0.6, 0.5));
+  check(Math.abs(clicked - 30) < 3 && Math.abs(await frameNow() - 87) < 3 && (await ticks("intensity")).join() === unzoomed.join(), `dragging the marker goes from frame ${clicked} to ${await frameNow()}`);
+
+  const drawnLines = () => page.locator('#chart-intensity path[stroke-width="2"]').count();
+  await page.locator("#chart-intensity .press").first().click();
+  check(await drawnLines() === 1, "the legend hides a line");
+  await page.keyboard.press("Enter");
+  check(await drawnLines() === 2, "and shows it again from the keyboard");
+
+  const marker = page.locator('#chart-intensity path[d$="z"]');
+  const spot = await marker.nth(1).boundingBox();
+  await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2);
+  const said = await page.locator("#chart-intensity .tip").innerText();
+  check(/ROI 1 peak, 2\d\.\d h after the last/.test(said), said.split("\n").at(-1));
+  check(await page.locator("#chart-traces .cross").getAttribute("visibility") === "visible", "the crosshair shows on the other graph too");
+  await shot("demo-g2-peak");
+
+  at = await plot("traces");
+  let name = "";
+  for (let y = 0.05; y < 1 && !name; y += 0.02) {
+    await page.mouse.move(...at(0.33, y));
+    name = (await page.locator("#chart-traces .tip").innerText()).match(/Neuron \d+/)?.[0] ?? "";
+    if (name) await page.mouse.click(...at(0.33, y));
+  }
+  await settle();
+  check(name && (await page.locator("#picked").textContent()).startsWith(name), `clicking a line picks out ${name}`);
+  await shot("demo-g3-neuron");
+  await page.keyboard.press("Escape");
+  check(await page.isHidden("#picked"), "Escape lets it go");
+
+  const wedge = page.locator("#chart-rose .press").nth(3);
+  const inWedge = Number((await wedge.getAttribute("aria-label")).match(/: (\d+)/)[1]);
+  await wedge.click();
+  check(await page.locator("#cells .grouped").count() === inWedge, `a wedge picks out its ${inWedge} neurons`);
+  await page.click('#layout [value="split"]');
+  await settle();
+  await shot("demo-g4-wedge");
+  await page.locator("#chart-rose").scrollIntoViewIfNeeded();
+  await shot("demo-g5-rose");
+  await page.click('#layout [value="graphs"]');
+  await page.locator("#chart-rose .press").nth(3).click();
+  check(await page.locator("#cells .grouped").count() === 0, "and lets them go");
   const setInterval = async (minutes) => {
     await page.click("#settings-open");
     await page.fill("#interval", minutes);

@@ -208,8 +208,13 @@ main.no-inspector #inspector { display: none; }
 #charts:not([data-view="all"]) > section { display: flex; flex-direction: column; min-height: 320px; }
 #charts:not([data-view="all"]) .chart { flex: 1; min-height: 0; }
 .chart { position: relative; color: var(--muted); }
-.chart svg, #chart-rose svg { display: block; }
-.chart svg.pickable { cursor: pointer; }
+.chart svg, #chart-rose svg { display: block; overflow: visible; }
+.chart svg { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.chart:focus-visible { outline-offset: 4px; border-radius: 4px; }
+.press { cursor: pointer; }
+.press:focus:not(:focus-visible) { outline: none; }
+#chart-rose .press:hover { filter: brightness(1.15); }
+#graph-tools p { flex-basis: 100%; }
 .tip { position: absolute; top: 34px; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 .tip b { color: var(--text); font-variant-numeric: tabular-nums; }
 .tip i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }

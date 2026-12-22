@@ -7,7 +7,7 @@ import { ask } from "./dialogs";
 import { clockAt, EXTENSION, isExperimentFile, newDetails, pack, unpack, type Details, type Experiment } from "./experiment";
 import { deleteExperiment, listExperiments, openExperiment, saveExperiment, type Entry } from "./library";
 import { Pool } from "./pool";
-import { onSeek, selectNeuron, setNow, setResults } from "./results";
+import { clearGroup, onGroup, onPickNeuron, onSeek, selectNeuron, setNow, setResults } from "./results";
 import { cropToRois } from "./roi";
 import { roiColor, RoiEditor } from "./roi-editor";
 import { Stage } from "./stage";
@@ -64,6 +64,8 @@ let analysis: Analysis | null = null;
 let frame = 0;
 let original = false;
 let selected: number | null = null;
+/** Neurons picked out together from the peak timing chart */
+let group: ReadonlySet<number> = new Set();
 let tool: "select" | "hand" = "select";
 let busy = false;
 let timer: number | undefined;
@@ -708,10 +710,12 @@ function drawCells() {
   const r = readParams().cellSize / 2 + 1;
   cells.replaceChildren(...(analysis?.neurons ?? []).flatMap((n, i) => {
     const chosen = i === selected;
-    if (!chosen && !(visible && (n.good || input("show-rejected").checked))) return [];
+    const grouped = group.has(i);
+    if (!chosen && !grouped && !(visible && (n.good || input("show-rejected").checked))) return [];
     return [svg("circle", {
-      cx: n.x, cy: n.y, r: chosen ? r + 2 : r, "vector-effect": "non-scaling-stroke", "stroke-width": chosen ? 2.5 : 1.25,
-      stroke: chosen || !n.good ? "#fff" : roiColor(n.roi), "stroke-opacity": n.good || chosen ? 1 : 0.6,
+      cx: n.x, cy: n.y, r: chosen ? r + 2 : r, "vector-effect": "non-scaling-stroke", "stroke-width": chosen ? 2.5 : grouped ? 2 : 1.25,
+      stroke: chosen || grouped || !n.good ? "#fff" : roiColor(n.roi), "stroke-opacity": n.good || chosen || grouped ? (group.size && !grouped && !chosen ? 0.35 : 1) : 0.6,
+      ...(grouped ? { fill: roiColor(n.roi), class: "grouped" } : {}),
       ...(n.good ? {} : { "stroke-dasharray": "2 2" }),
     })];
   }));
@@ -905,6 +909,8 @@ try {
 }
 
 onSeek((i) => { stop(); seek(i); });
+onPickNeuron((i) => pick(i === selected ? null : i));
+onGroup((neurons) => { group = neurons; drawCells(); });
 onTheme(() => { timeline.draw(); drawLevels(); editor.render(); drawCells(); });
 
 const click = (id: string, f: () => void) => { $(id).onclick = f; };
@@ -1097,7 +1103,7 @@ const keys: Record<string, () => void> = {
   " ": togglePlay, v: () => $("tool-select").click(), h: () => $("tool-hand").click(),
   "1": () => startDrawing(0), "2": () => startDrawing(1),
   "+": () => stage.zoom(1.4), "=": () => stage.zoom(1.4), "-": () => stage.zoom(1 / 1.4), "0": () => stage.fit(),
-  i: () => button("trim-start").click(), o: () => button("trim-end").click(), Escape: () => pick(null),
+  i: () => button("trim-start").click(), o: () => button("trim-end").click(), Escape: () => { pick(null); clearGroup(); },
 };
 addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === "s") {

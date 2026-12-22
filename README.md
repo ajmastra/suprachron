@@ -54,6 +54,22 @@ results without them. Opening the original images afterwards restores the full v
 | V, H | Select, move image | +, -, 0 | Zoom in, out, fit |
 | Cmd/Ctrl+S | Save | Cmd/Ctrl+scroll | Zoom at the pointer |
 
+On the graphs:
+
+| Do this | To |
+|---|---|
+| Drag across, or Cmd/Ctrl+scroll | Zoom in. The two time graphs zoom together |
+| Shift+drag, or scroll sideways | Move along while zoomed in |
+| Double-click | Show everything again |
+| Click, or drag the frame marker | Go to that frame |
+| Click a neuron's line | Pick it out here and in the image |
+| Click a name in the legend | Hide or show that line |
+| Point at a peak or trough | See the time since the last one |
+| Click a wedge of the peak timing chart | Pick out the neurons that peaked then |
+
+With a graph focused, + and - zoom it and 0 shows everything. Saved images show the graph as it looks; CSV files always
+hold everything.
+
 The name joins *suprachiasmatic*, the brain nucleus that keeps daily time, and *chron*, time. Files saved when the app
 was called NeuroLight still open.
 
