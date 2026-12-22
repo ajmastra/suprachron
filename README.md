@@ -6,7 +6,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
 ![WebAssembly](https://img.shields.io/badge/WebAssembly-654ff0?logo=webassembly&logoColor=white)
 
-Finds neurons in stacks of 200+ TIF microscopy images and analyses their daily rhythms, in the browser. Files
+Finds neurons in stacks of 200+ TIF microscopy images and analyzes their daily rhythms, in the browser. Files
 are processed on your computer and never uploaded. It is based on
 [NeuroLight Workbench](https://github.com/Neuro-Light/neurolight-workbench), a desktop capstone project by
 team NeuroNauts, sponsored by Dr. Allen (OHSU) and Dr. Doerry (NAU).
