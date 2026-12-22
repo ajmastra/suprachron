@@ -1,4 +1,4 @@
-import { download, drawLines, drawRose, savePng, type Chart, type Line, type Span } from "./charts";
+import { download, drawLines, drawRose, savePng, type Chart, type Hand, type Line, type Span } from "./charts";
 import { DETREND_WINDOW, type Neuron } from "./detect";
 import { clockAt } from "./experiment";
 import { findCycles, lombScargle, mean, peaksAndTroughs, raoSpacing, rayleigh, type Cycle, type Periodogram } from "./stats";
@@ -52,6 +52,7 @@ let group: { key: string; neurons: Set<number> } | null = null;
 
 type Plot = "intensity" | "traces" | "period";
 let drawn: Partial<Record<Plot, Chart>> = {};
+let hand: Hand | null = null;
 /** Zoom, shared by the two time charts */
 const views: { time: Span | null; period: Span | null } = { time: null, period: null };
 const hidden: Record<Plot, Set<string>> = { intensity: new Set(), traces: new Set(), period: new Set() };
@@ -88,10 +89,15 @@ export function setResults(a: Analysis | null, minutes: number, first: number, c
   compute();
 }
 
-/** Marks the current frame on the time charts. */
+/** Marks the current frame on the time charts, and on the dial. */
 export function setNow(frame: number) {
   current = frame;
   for (const name of ["intensity", "traces"] as const) drawn[name]?.now((frame * interval) / HOURS);
+  const c = cycles[picked];
+  if (!hand || !c) return;
+  // The same scale as the wedges, so the hand meets each one as its neurons peak.
+  const t = frame - offset;
+  hand((t - c.first) / (c.end - c.start), t >= c.start && t <= c.end);
 }
 
 export function selectNeuron(i: number | null) {
@@ -126,6 +132,7 @@ export function paint() {
   el.empty.hidden = !!analysis;
   el.body.hidden = el.tools.hidden = !analysis;
   drawn = {};
+  hand = null;
   if (!analysis || !el.pane.clientWidth) return;
   el.body.dataset.view = view;
   for (const card of el.body.querySelectorAll<HTMLElement>("section")) {
@@ -137,6 +144,7 @@ export function paint() {
     el.cycles.hidden = !cycles.length;
     el.cyclesNote.textContent = cycles.length
       ? (group ? `${group.neurons.size} picked out in the image and the Neurons graph. Click the wedge again to clear. ` : "Click a wedge to pick out its neurons. ") +
+        "The green hand is the current frame, and is faint outside this cycle. " +
         "Hours are scaled so each trough-to-trough cycle lasts 24, starting from the first neuron to peak. " +
         "r runs from 0 (scattered) to 1 (all together). Good neurons are chosen because they correlate, which by itself " +
         "favours a low p; include rejected neurons to check."
@@ -296,13 +304,14 @@ function drawCycles() {
     return { name: `ROI ${r + 1}`, color: color(r), members };
   });
   const size = view === "all" ? 260 : Math.min(Math.max(el.pane.clientHeight - 220, 280), el.body.clientWidth - 48, 460);
-  drawRose(el.rose, { groups, direction: tests[picked].direction, length: tests[picked].r, size,
+  hand = drawRose(el.rose, { groups, direction: tests[picked].direction, length: tests[picked].r, size,
     chosen: group?.key ?? null,
     pick: (key, members) => {
       setGroup(group?.key === key ? null : { key, neurons: new Set(members) });
       paint();
     },
   });
+  setNow(current);
 }
 
 const exports: Record<string, () => void> = {

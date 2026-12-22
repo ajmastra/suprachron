@@ -153,6 +153,28 @@ try {
   await page.keyboard.press("Escape");
   check(await page.isHidden("#picked"), "Escape lets it go");
 
+  // The hand turns with the frame, and meets a wedge on the frame its neurons peak.
+  const angle = async () => Number((await page.locator("#chart-rose .hand").getAttribute("transform")).match(/rotate\(([\d.]+)/)[1]);
+  const faint = async () => (await page.locator("#chart-rose .hand").getAttribute("opacity")) !== "1";
+  const peaks = await page.evaluate(() => document.querySelector("#cycles-body td:nth-child(2)").textContent);
+  const cycleFrames = parseFloat(peaks) * 2;
+  at = await plot("intensity");
+  await page.mouse.click(...at(14 / 71.5, 0.02));
+  await settle();
+  const [angle1, frame1] = [await angle(), await frameNow()];
+  check(!(await faint()), `the hand is at ${angle1}° on frame ${frame1}`);
+  const seen = [];
+  await drag(at((frame1 - 1) / 143, 0.5), at((frame1 + 9) / 143, 0.5), async () => seen.push(await angle()));
+  const turned = ((await angle()) - angle1 + 360) % 360;
+  check(Math.abs(turned - ((await frameNow() - frame1) / cycleFrames) * 360) < 0.1 && turned > 0 && seen[0] !== angle1, `dragging the marker turns it ${turned.toFixed(1)}°`);
+  await page.locator("#timeline").click({ position: { x: 600, y: 40 } });
+  await settle();
+  check(await faint(), `it follows the timeline too, faint outside the cycle (frame ${await frameNow()})`);
+  await page.locator("#cycles-body button").nth(1).click();
+  check(!(await faint()), "and is bold in the cycle that has the frame");
+  await shot("demo-g6-hand");
+  await page.locator("#cycles-body button").nth(0).click();
+
   const wedge = page.locator("#chart-rose .press").nth(3);
   const inWedge = Number((await wedge.getAttribute("aria-label")).match(/: (\d+)/)[1]);
   await wedge.click();

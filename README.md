@@ -61,7 +61,7 @@ On the graphs:
 | Drag across, or Cmd/Ctrl+scroll | Zoom in. The two time graphs zoom together |
 | Shift+drag, or scroll sideways | Move along while zoomed in |
 | Double-click | Show everything again |
-| Click, or drag the frame marker | Go to that frame |
+| Click, or drag the frame marker | Go to that frame. The hand on the peak timing chart turns with it |
 | Click a neuron's line | Pick it out here and in the image |
 | Click a name in the legend | Hide or show that line |
 | Point at a peak or trough | See the time since the last one |

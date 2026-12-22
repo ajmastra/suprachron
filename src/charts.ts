@@ -382,8 +382,11 @@ export interface Rose {
   pick: (key: string, neurons: number[]) => void;
 }
 
+/** Turns the "current frame" hand to a point in the cycle, where 1 is a full turn. Faint outside the cycle on show. */
+export type Hand = (turn: number, inside: boolean) => void;
+
 /** Circular histogram of peak times with the mean direction as an arrow. */
-export function drawRose(host: HTMLElement, { groups, direction, length, size: S, chosen, pick }: Rose) {
+export function drawRose(host: HTMLElement, { groups, direction, length, size: S, chosen, pick }: Rose): Hand {
   const R = S / 2 - 30, C = S / 2, inner = R * 0.23;
   const n = groups[0].members.length;
   const totals = groups[0].members.map((_, i) => groups.reduce((s, g) => s + g.members[i].length, 0));
@@ -426,7 +429,17 @@ export function drawRose(host: HTMLElement, { groups, direction, length, size: S
   root.append(svg("path", {
     d: `M${at(reach + 3, direction)}L${at(reach - 9, direction - 5 / reach)}L${at(reach - 9, direction + 5 / reach)}z`, fill: token(INK), "pointer-events": "none",
   }));
+  const hand = svg("g", { class: "live hand", "pointer-events": "none" });
+  hand.append(
+    svg("line", { x1: C, x2: C, y1: C, y2: C - R, stroke: token("accent"), "stroke-width": 1.5 }),
+    svg("circle", { cx: C, cy: C - R, r: 4, fill: token("accent") }),
+  );
+  root.append(hand);
   host.replaceChildren(root);
+  return (turn, inside) => {
+    hand.setAttribute("transform", `rotate(${((turn - Math.floor(turn)) * 360).toFixed(2)} ${C} ${C})`);
+    hand.setAttribute("opacity", inside ? "1" : "0.35");
+  };
 }
 
 /** Saves the chart inside host as a PNG at twice its size. */
