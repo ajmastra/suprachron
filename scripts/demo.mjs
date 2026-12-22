@@ -65,6 +65,21 @@ try {
   const periods = [...results.matchAll(/ROI \d: ([\d.]+) h/g)].map((m) => Number(m[1]));
   check(periods.length === 2 && periods.every((p) => Math.abs(p - 24.3) < 1.5), `periods ${periods.join(" and ")} h (made with 24.3 h)`);
   check(await page.locator("text=Cycle 1").count() > 0, "has peak timing");
+  const setInterval = async (minutes) => {
+    await page.click("#settings-open");
+    await page.fill("#interval", minutes);
+    if (minutes === "15") await shot("demo-5-settings");
+    await page.press("#interval", "Enter");
+    check(await page.isHidden("#settings"), "Enter closes the settings");
+  };
+  const period = async () => Number((await page.locator("#graphs").innerText()).match(/ROI 1: ([\d.]+) h/)[1]);
+  await page.click("#settings-open");
+  check(await page.inputValue("#interval") === "30", "frames are 30 minutes apart by default");
+  await page.click("#settings button");
+  await setInterval("15");
+  check(Math.abs(await period() - periods[0] / 2) < 0.2, `halving the time between frames halves the period, to ${await period()} h`);
+  await setInterval("0");
+  check(await page.inputValue("#interval") === "15", "zero minutes is refused");
   await shot("demo-4-graphs");
   await page.click("#save");
   await settled("Saved");
@@ -75,6 +90,7 @@ try {
   await settled("Images opened");
   check((await page.locator("#doc-state").textContent()) === "Saved", "a saved demo gets its images back");
   check(await page.inputValue("#reference") === "21" && await summary() === "Aligned to frame 21", "and keeps its reference frame");
+  check(await page.inputValue("#interval") === "15", "and its time between frames");
   if (problems.length) throw new Error(problems.join("\n"));
 } finally {
   await browser.close();

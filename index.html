@@ -34,6 +34,7 @@
         <button value="images">Images</button><button value="split">Split</button><button value="graphs">Graphs</button>
       </div>
       <div class="end">
+        <button id="settings-open" title="Experiment settings" disabled>Settings</button>
         <button id="save" disabled>Save</button>
         <button id="theme" class="icon" title="Switch between light and dark" aria-label="Switch between light and dark"><svg><use href="#i-theme" /></svg></button>
         <button id="toggle-inspector" class="icon" title="Show or hide the side panel" aria-label="Side panel" aria-pressed="true"><svg><use href="#i-panel" /></svg></button>
@@ -168,8 +169,6 @@
             <div class="body"><fieldset>
               <p class="guide">Open the TIF images from one recording. They load in name order.</p>
               <div class="buttons"><button id="open-folder">Open folder</button><button id="open-files">Open files</button></div>
-              <label>Minutes between frames<input id="interval" type="number" min="0.0001" step="any" /></label>
-              <label>Microns per pixel<input id="pixel-size" type="number" min="0" step="any" placeholder="Unknown" /></label>
             </fieldset></div>
           </section>
           <section class="step">
@@ -253,6 +252,16 @@
     </main>
 
     <p id="status" role="status" hidden></p>
+    <dialog id="settings" aria-labelledby="settings-title">
+      <form method="dialog">
+        <div class="line"><h2 id="settings-title">Experiment settings</h2><button class="primary">Done</button></div>
+        <p>Times and periods are worked out from the minutes between frames. It is assumed to be 30 until you change it.</p>
+        <fieldset>
+          <label>Minutes between frames<input id="interval" type="number" min="0.0001" step="any" /></label>
+          <label>Microns per pixel<input id="pixel-size" type="number" min="0" step="any" placeholder="Unknown" /></label>
+        </fieldset>
+      </form>
+    </dialog>
     <dialog id="library">
       <div class="line"><h2>Library</h2><button id="library-file">Open file</button><button id="library-close">Close</button></div>
       <p>Saved in this browser only. Export a file to back one up or share it.</p>
