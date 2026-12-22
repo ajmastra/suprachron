@@ -1,8 +1,11 @@
 import type { Point, Rois } from "./roi";
 import { svg } from "./svg";
+import { customColor, type ColorName } from "./theme";
 
 /** Used over the image, which is dark in either theme. Charts use the roi tokens. */
-export const ROI_COLORS = ["#338ced", "#e76624"] as const;
+/** Used over images, which look the same in either theme */
+const ROI_COLORS = ["#338ced", "#e76624"] as const;
+export const roiColor = (roi: 0 | 1) => customColor(`roi-${roi + 1}` as ColorName) ?? ROI_COLORS[roi];
 const NEAR = 12; // screen px
 
 /** Draws and edits the two ROI outlines over the image. */
@@ -152,7 +155,7 @@ export class RoiEditor {
     const nodes: SVGElement[] = [];
     this.rois.forEach((points, roi) => {
       if (!points || this.#draft?.roi === roi) return;
-      const color = ROI_COLORS[roi];
+      const color = roiColor(roi as 0 | 1);
       nodes.push(svg("polygon", {
         points: points.join(" "), fill: color, "fill-opacity": 0.06, stroke: color, "stroke-width": 2 * s,
         "data-roi": roi, class: "roi",
@@ -169,7 +172,7 @@ export class RoiEditor {
     });
     if (this.#draft) {
       const { roi, points, cursor } = this.#draft;
-      const color = ROI_COLORS[roi];
+      const color = roiColor(roi as 0 | 1);
       nodes.push(svg("polyline", {
         points: [...points, ...(cursor && points.length ? [cursor] : [])].join(" "),
         fill: "none", stroke: color, "stroke-width": 2 * s,

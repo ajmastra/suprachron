@@ -1,11 +1,11 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { DEFAULTS } from "../src/detect";
-import { newDetails, pack, unpack, type Experiment } from "../src/experiment";
+import { clockAt, newDetails, pack, unpack, type Experiment } from "../src/experiment";
 
 const experiment: Experiment = {
   id: "abc", created: "2026-01-01T00:00:00Z", saved: "2026-01-02T00:00:00Z",
-  details: { ...newDetails("SCN slice 4"), researcher: "R. Vance", notes: "line 1\n<b>é</b>", interval: 15, pixelSize: 0.65, recorded: "2025-07-19" },
+  details: { ...newDetails("SCN slice 4"), researcher: "R. Vance", notes: "line 1\n<b>é</b>", interval: 15, pixelSize: 0.65, recorded: "2025-07-19", start: "18:30" },
   files: ["a.tif", "b.tif", "c.tif"], width: 100, height: 80, range: [1, 2], reference: 0,
   rois: [[[1, 2], [30, 2], [30, 40]], null], params: { ...DEFAULTS, cellSize: 6 },
   brightness: Float32Array.of(1, 2.5, 3), detected: true, preview: "data:image/jpeg;base64,AAAA",
@@ -53,7 +53,17 @@ describe("experiment files", () => {
       await expect(unpack(new Blob([data as BlobPart]))).rejects.toThrow(other);
     }
   });
+  it("drop start times that aren't times", async () => {
+    for (const start of ["25:00", "9:00", 5, undefined]) {
+      expect((await unpack(await plain({ details: { ...experiment.details, start } }))).details.start).toBe("");
+    }
+  });
   it("drop previews that aren't images", async () => {
     expect((await unpack(await plain({ preview: "https://example.com/track.png" }))).preview).toBeNull();
   });
+});
+
+describe("clock times", () => {
+  it.each([["18:30", 0, "18:30"], ["18:30", 330, "00:00"], ["09:05", 3 * 1440 + 0.5, "09:05"], ["00:00", 59.9999999, "01:00"], ["", 60, ""]])(
+    "%s plus %d minutes", (start, minutes, clock) => expect(clockAt(start, minutes)).toBe(clock));
 });

@@ -8,6 +8,7 @@
     <script>
       document.documentElement.dataset.theme =
         localStorage.getItem("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.contrast = localStorage.getItem("contrast") ?? "normal";
     </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -34,7 +35,7 @@
         <button value="images">Images</button><button value="split">Split</button><button value="graphs">Graphs</button>
       </div>
       <div class="end">
-        <button id="settings-open" title="Experiment settings" disabled>Settings</button>
+        <button id="settings-open" title="Experiment settings and appearance">Settings</button>
         <button id="save" disabled>Save</button>
         <button id="theme" class="icon" title="Switch between light and dark" aria-label="Switch between light and dark"><svg><use href="#i-theme" /></svg></button>
         <button id="toggle-inspector" class="icon" title="Show or hide the side panel" aria-label="Side panel" aria-pressed="true"><svg><use href="#i-panel" /></svg></button>
@@ -254,11 +255,25 @@
     <p id="status" role="status" hidden></p>
     <dialog id="settings" aria-labelledby="settings-title">
       <form method="dialog">
-        <div class="line"><h2 id="settings-title">Experiment settings</h2><button class="primary">Done</button></div>
-        <p>Times and periods are worked out from the minutes between frames. It is assumed to be 30 until you change it.</p>
-        <fieldset>
+        <div class="line"><h2 id="settings-title">Settings</h2><button class="primary">Done</button></div>
+        <fieldset id="experiment-settings">
+          <h3>This experiment</h3>
+          <p>Times and periods are worked out from the minutes between frames. It is assumed to be 30 until you change it.</p>
           <label>Minutes between frames<input id="interval" type="number" min="0.0001" step="any" /></label>
           <label>Microns per pixel<input id="pixel-size" type="number" min="0" step="any" placeholder="Unknown" /></label>
+          <label>Time of the first image<input id="d-start" type="time" /></label>
+        </fieldset>
+        <fieldset>
+          <h3>Appearance</h3>
+          <p>Used for every experiment you open in this browser.</p>
+          <label>Theme<select id="theme-choice"><option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option><option value="light-high">Light, high contrast</option><option value="dark-high">Dark, high contrast</option></select></label>
+          <label class="color">ROI 1<small></small><input type="color" data-color="roi-1" /></label>
+          <label class="color">ROI 2<small></small><input type="color" data-color="roi-2" /></label>
+          <label class="color">ROI 1 neuron average<small></small><input type="color" data-color="average-1" /></label>
+          <label class="color">ROI 2 neuron average<small></small><input type="color" data-color="average-2" /></label>
+          <label class="color">Peak markers<small></small><input type="color" data-color="peak" /></label>
+          <label class="color">Trough markers<small></small><input type="color" data-color="trough" /></label>
+          <button id="colors-reset" type="button">Reset colors</button>
         </fieldset>
       </form>
     </dialog>

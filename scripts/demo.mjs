@@ -75,11 +75,30 @@ try {
   const period = async () => Number((await page.locator("#graphs").innerText()).match(/ROI 1: ([\d.]+) h/)[1]);
   await page.click("#settings-open");
   check(await page.inputValue("#interval") === "30", "frames are 30 minutes apart by default");
-  await page.click("#settings button");
+  await page.click("#settings .primary");
   await setInterval("15");
   check(Math.abs(await period() - periods[0] / 2) < 0.2, `halving the time between frames halves the period, to ${await period()} h`);
   await setInterval("0");
   check(await page.inputValue("#interval") === "15", "zero minutes is refused");
+
+  const color = (name, value) => page.locator(`[data-color="${name}"]`).fill(value);
+  const inCharts = (attribute, value) => page.locator(`#chart-traces [${attribute}="${value}"]`).count();
+  await page.click("#settings-open");
+  await page.fill("#d-start", "18:30");
+  await color("roi-1", "#aa00aa");
+  await color("peak", "#ee3377");
+  check(await inCharts("stroke", "#aa00aa") > 0 && await inCharts("fill", "#ee3377") > 0, "ROI and peak colors reach the graphs");
+  check(await inCharts("fill", "#aa00aa") > 0, "troughs still match their line");
+  await color("average-1", "#008800");
+  check(await inCharts("stroke", "#008800") > 0 && await page.locator('#chart-intensity [stroke="#aa00aa"]').count() > 0, "the average line has a color of its own");
+  check(await page.locator('#overlay polygon[stroke="#aa00aa"]').count() === 1 && await page.locator('#cells [stroke="#aa00aa"]').count() > 0, "the outline and neurons match the ROI");
+  await shot("demo-6-colors");
+  await page.selectOption("#theme-choice", "dark-high");
+  await shot("demo-7-contrast-settings");
+  await page.click("#settings .primary");
+  check(/^\d+\.\d h \d\d:\d\d$/.test(await page.locator("#position span").textContent()), "the clock time is shown");
+  await page.click('#layout [value="split"]');
+  await shot("demo-8-contrast");
   await shot("demo-4-graphs");
   await page.click("#save");
   await settled("Saved");
@@ -91,6 +110,14 @@ try {
   check((await page.locator("#doc-state").textContent()) === "Saved", "a saved demo gets its images back");
   check(await page.inputValue("#reference") === "21" && await summary() === "Aligned to frame 21", "and keeps its reference frame");
   check(await page.inputValue("#interval") === "15", "and its time between frames");
+  check(await page.inputValue("#d-start") === "18:30", "and its start time");
+  check(await page.evaluate(() => document.documentElement.dataset.contrast) === "high", "high contrast is remembered");
+  check(await page.locator('#overlay polygon[stroke="#aa00aa"]').count() === 1, "so are colors");
+  await page.click("#settings-open");
+  await page.click("#colors-reset");
+  await page.selectOption("#theme-choice", "light");
+  check(await page.locator('#overlay polygon[stroke="#aa00aa"]').count() === 0 && await page.isDisabled("#colors-reset"), "colors can be reset");
+  await shot("demo-9-reset");
   if (problems.length) throw new Error(problems.join("\n"));
 } finally {
   await browser.close();

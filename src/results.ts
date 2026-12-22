@@ -1,7 +1,8 @@
 import { download, drawLines, drawRose, savePng, type Line, type Marker } from "./charts";
 import { DETREND_WINDOW, type Neuron } from "./detect";
+import { clockAt } from "./experiment";
 import { findCycles, lombScargle, mean, peaksAndTroughs, raoSpacing, rayleigh, type Cycle, type Periodogram } from "./stats";
-import { onTheme, token } from "./theme";
+import { customColor, onTheme, token, type ColorName } from "./theme";
 import type { Analysis } from "./worker";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -34,6 +35,8 @@ let analysis: Analysis | null = null;
 let interval = 30;
 /** First frame used, so hours and frame numbers match the timeline */
 let offset = 0;
+/** Clock time of the first image, if known */
+let start = "";
 let view: View = "all";
 let roi: "both" | "0" | "1" = "both";
 let selected: number | null = null;
@@ -48,8 +51,11 @@ let markers: Marker[] = [];
 
 export const onSeek = (f: (frame: number) => void) => { seek = f; };
 
-export function setResults(a: Analysis | null, minutes: number, first: number) {
-  if (a === analysis && minutes === interval && first === offset) return;
+export function setResults(a: Analysis | null, minutes: number, first: number, clock: string) {
+  const same = a === analysis && minutes === interval && first === offset;
+  if (same && clock === start) return;
+  start = clock;
+  if (same) return paint();
   analysis = a;
   interval = minutes;
   offset = first;
@@ -70,6 +76,7 @@ export function selectNeuron(i: number | null) {
 const shownRois = () => ([0, 1] as const).filter((r) => roi === "both" || roi === String(r));
 const included = (n: Neuron) => n.good || el.rejected.checked;
 const color = (r: 0 | 1) => token(`roi-${r + 1}`);
+const averageColor = (r: 0 | 1) => customColor(`average-${r + 1}` as ColorName) ?? color(r);
 
 /** The slow part: statistics. Drawing happens separately so resizing stays smooth. */
 function compute() {
@@ -104,7 +111,9 @@ export function paint() {
   const marks = (y: ArrayLike<number>) => (el.marks.checked ? peaksAndTroughs(y) : {});
   const frameAt = (h: number) => Math.round((h * HOURS) / interval);
   const timed = {
-    xLabel: "Hours", at: (h: number) => `${h.toFixed(1)} h, frame ${frameAt(h) + 1}`, pick: (h: number) => seek(frameAt(h)),
+    xLabel: "Hours", peakColor: customColor("peak"), troughColor: customColor("trough"),
+    at: (h: number) => [`${h.toFixed(1)} h`, clockAt(start, h * HOURS), `frame ${frameAt(h) + 1}`].filter(Boolean).join(", "),
+    pick: (h: number) => seek(frameAt(h)),
   };
 
   if (shows("intensity")) {
@@ -126,7 +135,7 @@ export function paint() {
       if (!own.length) return [];
       hidden += Math.max(own.length - MAX_BEHIND, 0);
       const y = Float64Array.from(hours, (_, t) => own.reduce((s, n) => s + n.trace[t], 0) / own.length);
-      return [{ name: `ROI ${r + 1}`, color: color(r), x: hours, y, behind: own.slice(0, MAX_BEHIND).map((n) => n.trace), ...marks(y) }];
+      return [{ name: `ROI ${r + 1}`, color: averageColor(r), x: hours, y, behind: own.slice(0, MAX_BEHIND).map((n) => n.trace), ...marks(y) }];
     });
     const one = selected === null ? undefined : neurons[selected];
     if (one) lines.push({ name: `Neuron ${selected}`, color: token("text"), x: hours, y: one.trace, single: true });

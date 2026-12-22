@@ -9,6 +9,8 @@ export interface Details {
   lab: string;
   sample: string;
   recorded: string;
+  /** Clock time of the first image, as "HH:MM", or empty if unknown */
+  start: string;
   notes: string;
   /** Minutes between frames */
   interval: number;
@@ -49,8 +51,18 @@ export const EXTENSION = ".suprachron";
 export const isExperimentFile = (name: string) => /\.(suprachron|neurolight|json)$/i.test(name);
 
 export const newDetails = (name: string): Details => ({
-  name, researcher: "", lab: "", sample: "", recorded: "", notes: "", interval: 30, pixelSize: null,
+  name, researcher: "", lab: "", sample: "", recorded: "", start: "", notes: "", interval: 30, pixelSize: null,
 });
+
+const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Clock time some minutes after the start, or empty if the start isn't known. */
+export function clockAt(start: string, minutes: number): string {
+  if (!CLOCK.test(start)) return "";
+  const [h, m] = start.split(":").map(Number);
+  const t = Math.floor(h * 60 + m + minutes + 1e-6) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
 
 function toBase64(a: Float32Array | Float64Array): string {
   const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -143,7 +155,7 @@ function read(d: any, legacy: boolean): Experiment {
     created: text(d.created), saved: text(d.saved),
     details: {
       name: text(m.name) || "Untitled experiment", researcher: text(m.researcher), lab: text(m.lab), sample: text(m.sample),
-      recorded: /^\d{4}-\d\d-\d\d$/.test(m.recorded) ? m.recorded : "", notes: text(m.notes),
+      recorded: /^\d{4}-\d\d-\d\d$/.test(m.recorded) ? m.recorded : "", start: CLOCK.test(m.start) ? m.start : "", notes: text(m.notes),
       interval: num(legacy ? d.interval : m.interval, 30) || 30, pixelSize: pixelSize || null,
     },
     files, width, height, range: [from, to],
