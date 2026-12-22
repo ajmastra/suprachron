@@ -1,0 +1,23 @@
+{
+  "name": "suprachron",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wasm": "asc assembly/align.ts -o src/generated/align.wasm -O3 --converge --runtime stub --noAssert",
+    "dev": "npm run wasm && vite",
+    "build": "npm run wasm && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "npm run wasm && vitest run",
+    "bench": "node scripts/bench.mjs",
+    "e2e": "node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "assemblyscript": "^0.28.21",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^4.1.12"
+  }
+}
