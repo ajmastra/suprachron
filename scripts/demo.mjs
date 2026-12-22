@@ -8,7 +8,7 @@ import { preview } from "vite";
 const [address, shots] = process.argv.slice(2);
 const local = !address || address === "local";
 const server = local && await preview({ base: "/suprachron/", preview: { port: 0, host: "127.0.0.1" } });
-const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] });
+const browser = await chromium.launch({ channel: "chrome", args: process.platform === "darwin" ? ["--use-angle=metal", "--enable-gpu"] : ["--enable-unsafe-swiftshader"] });
 const check = (ok, what) => {
   if (!ok) throw new Error(`FAILED: ${what}`);
   console.log(`ok  ${what}`);

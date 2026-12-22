@@ -1,5 +1,11 @@
 # Suprachron
 
+[![CI/CD](https://github.com/ajmastra/suprachron/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/ajmastra/suprachron/actions/workflows/pages.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-087f5b)](https://ajmastra.github.io/suprachron/)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6?logo=typescript&logoColor=white)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-654ff0?logo=webassembly&logoColor=white)
+
 Finds neurons in stacks of 200+ TIF microscopy images and analyses their daily rhythms, in the browser. Files
 are processed on your computer and never uploaded. It is based on
 [NeuroLight Workbench](https://github.com/Neuro-Light/neurolight-workbench), a desktop capstone project by
@@ -8,11 +14,30 @@ team NeuroNauts, sponsored by Dr. Allen (OHSU) and Dr. Doerry (NAU).
 **[Open the app](https://ajmastra.github.io/suprachron/)** and choose "Try a demo" if you have no images. The demo is a synthetic recording,
 not lab data.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/split-dark.jpg">
+  <img src="docs/split-light.jpg" alt="The image with two outlined regions and detected neurons, beside graphs of their daily rhythm">
+</picture>
+
 A six-step guide leads through opening images, choosing frames, aligning, drawing one or two regions, detecting
 neurons and saving. Turn the guide off to use every control at once.
 
 Images and graphs can be shown together or alone, and any graph can fill the window. They are linked: clicking a
 graph goes to that frame, and clicking a neuron picks out its trace. Results update as regions and settings change.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphs-dark.jpg">
+  <img src="docs/graphs-light.jpg" alt="Four graphs: region brightness, neuron traces, period and peak timing">
+</picture>
+
+The timeline shows where the recording starts and stops, with left-out frames hatched.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/frames-dark.jpg">
+  <img src="docs/frames-light.jpg" alt="Choosing the first and last frame on the timeline">
+</picture>
+
+Screenshots show the synthetic demo.
 
 Experiments are saved in the browser's library. To back one up or share it, export a `.suprachron` file. It holds
 the details, settings, results, file names and a small preview, but not the images, so a colleague can explore the
@@ -39,7 +64,8 @@ npm run e2e -- /path/to/tifs     # walks through the app in Chrome (build first)
 npm run demo                     # runs the demo in Chrome (build first), or add a web address
 ```
 
-Every push to `main` is tested, then published to GitHub Pages.
+Every push to `main` is type-checked, tested and run through the demo in Chrome, then published to GitHub Pages.
+`npm run screenshots` retakes the pictures above.
 
 ## How it works
 
